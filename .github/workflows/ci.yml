@@ -73,7 +73,7 @@ jobs:
       - name: Build static bundle
         run: npm run build
 
-      # The Cloudflare build image has no Chromium libraries, so the PDF is made here only.
+      # Vercel's build image has no Chromium libraries, so the PDF is made here (and in the deploy job) only.
       - name: Generate CV PDF
         run: npm run build:pdf
 
@@ -96,13 +96,18 @@ jobs:
       - name: Check links (DOIs, ORCID, internal, with retries)
         run: npm run links
 
-  # Publishes the site once the checks pass. Off until the maintainer sets the repository variable
-  # CF_CI_DEPLOY=true and the two secrets below (see README), so CI stays green before then.
-  deploy:
+  # Publishes the site to Vercel once the checks pass. Off until the maintainer sets the repository
+  # variable VERCEL_CI_DEPLOY=true and the three secrets below (see README and docs/LAUNCH_CHECKLIST.md),
+  # so CI stays green before then. vercel.json turns off Vercel's own deploy from main: this job is the
+  # only way the production site changes. Pull requests still get Vercel preview builds.
+  deploy-vercel:
     needs: [verify]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.CF_CI_DEPLOY == 'true'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.VERCEL_CI_DEPLOY == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    concurrency:
+      group: deploy-vercel
+      cancel-in-progress: false
     env:
       INCLUDE_CV_PDF: "1"
     steps:
@@ -134,15 +139,21 @@ jobs:
       - name: Install Chromium for the PDF export
         run: npx playwright install --with-deps chromium
 
-      - name: Build static bundle (with the CV PDF link)
-        run: npm run build
-
-      - name: Generate CV PDF
-        run: npm run build:pdf
-
-      - name: Deploy to Cloudflare Workers
-        run: npx wrangler deploy
-        # The only step that gets the Cloudflare credentials, so install and build code cannot read them.
+      - name: Pull Vercel project settings
+        run: npx --yes vercel@68.6.0 pull --yes --environment=production --token="$VERCEL_TOKEN"
+        # The Vercel credentials are set on this step and on the deploy step only, so install and
+        # build code cannot read them.
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
+      - name: Build for Vercel (static output, functions and the CV PDF)
+        run: npx --yes vercel@68.6.0 build --prod
+
+      - name: Deploy to Vercel
+        run: npx --yes vercel@68.6.0 deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}

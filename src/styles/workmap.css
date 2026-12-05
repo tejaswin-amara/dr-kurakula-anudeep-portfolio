@@ -2,7 +2,8 @@
 @layer tokens, base, layout, components, pages, motion, print;
 
 /* Work map (WorkGraph.astro), the home hero. Loaded only by that component; the layer order is set in
-   global.css. Static rules in components, the build-up and pulses in motion. */
+   global.css. Static rules in components; the one-second settle is played by script (Web Animations),
+   so the CSS here only keeps the hold, the focus transitions and the trace dash. */
 @layer components {
   /* Work map (WorkGraph.astro): the home hero */
   .workmap {
@@ -37,18 +38,6 @@
   .wm-bar .wm-legend {
     margin: 0;
   }
-  .wm-leader {
-    stroke: rgb(234 244 244 / 0.85);
-    stroke-width: 1.2;
-  }
-  .k-paper .wm-leader {
-    opacity: 0;
-  }
-  .k-paper:hover .wm-leader,
-  .k-paper:focus-visible .wm-leader,
-  .k-paper.on .wm-leader {
-    opacity: 1;
-  }
   .wm-ring {
     fill: none;
     stroke: #fff;
@@ -62,20 +51,15 @@
   .wm-node:focus-visible .wm-ring {
     opacity: 1;
   }
-  .wm-flash {
-    fill: none;
-    stroke: #bff3fa;
-    stroke-width: 2;
-    opacity: 0;
-    pointer-events: none;
-  }
   .wm-text {
     margin-top: 0.5rem;
   }
   .wm-text summary {
     color: var(--scope-ink);
     cursor: pointer;
-    min-height: 24px;
+    min-height: 44px;
+    /* the 44px target grows into the empty space around the line, so the hero's height budget is unchanged */
+    margin-block: -0.65rem;
   }
   .wm-text ul {
     margin: 0.5rem 0 0;
@@ -118,9 +102,11 @@
     stroke-width: 3;
   }
   .wm-halo {
+    transform-origin: 0 0;
     fill: rgb(111 211 224 / 0.2);
   }
   .wm-core {
+    transform-origin: 0 0;
     fill: #6fd3e0;
   }
   .k-method .wm-dot {
@@ -156,25 +142,15 @@
     font-size: 17.5px; /* LOOK_WIDE.threadSize */
     font-weight: 600;
   }
-  .wm-label-hover {
-    opacity: 0;
-  }
   .wm-node:hover .wm-dot,
   .wm-node:focus-visible .wm-dot,
   .wm-node.on .wm-dot {
     transform: scale(1.25);
   }
-  .wm-node:hover .wm-label-hover,
-  .wm-node:focus-visible .wm-label-hover,
-  .wm-node.on .wm-label-hover {
-    opacity: 1;
-  }
-  /* Dim dots and wires; labels stay at full contrast */
+  /* Pointing at or focusing a node keeps it, its neighbours and the wires between them; the rest recedes. */
+  .workmap svg[data-focus] .wm-node:not(.on),
   .workmap svg[data-focus] .wm-edge:not(.on) {
-    opacity: 0.2;
-  }
-  .workmap svg[data-focus] .wm-node:not(.on, :hover, :focus) :is(.wm-dot, .wm-halo, .wm-core) {
-    opacity: 0.35;
+    opacity: 0.18;
   }
   .wm-edge.on {
     stroke: #6fd3e0;
@@ -239,82 +215,43 @@
 }
 
 @layer motion {
+  /* The entrance is played by script (WorkGraph.astro): one settle of about 1.2 s, once, when the map is
+     first in view. Until the script has built it the map is held back so it never flashes in finished and
+     then restarts. The hold needs scripting and motion; it lifts when the script runs, or on its own
+     after 1.6 s if the script never does, so nothing stays hidden. */
+  @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+    .workmap[data-wm-enter]:not([data-wm-run]) .wm-svg {
+      opacity: 0;
+      animation: wm-release 0.01s linear 1.6s forwards;
+    }
+  }
+  @keyframes wm-release {
+    to {
+      opacity: 1;
+    }
+  }
   @media (prefers-reduced-motion: no-preference) {
-    /* motion: work map. The map assembles as a signal spreading from the three threads:
-       nodes switch on ring by ring (graph distance, data-ring), each wire draws outward from its
-       nearer end, then a few pulses run. About 1.8 s in all; --ring is set from data-ring. */
-    .workmap {
-      --wm-step: 0.4s;
-    }
-    [data-ring="0"] {
-      --ring: 0;
-    }
-    [data-ring="1"] {
-      --ring: 1;
-    }
-    [data-ring="2"] {
-      --ring: 2;
-    }
-    [data-ring="3"] {
-      --ring: 3;
-    }
-    [data-ring="4"] {
-      --ring: 4;
-    }
-    .wm-node {
-      --on: calc(0.15s + var(--ring, 0) * var(--wm-step));
-      animation: fade-in 0.3s var(--ease-out) var(--on) both;
-    }
-    .wm-dot {
-      animation: pop 0.4s var(--ease-out) var(--on) both;
-    }
-    /* the ring flash as a node switches on */
-    .wm-flash {
-      transform-origin: 0 0;
-      animation: ring-flash 0.55s var(--ease-out) var(--on) both;
-    }
-    .wm-edge {
-      stroke-dasharray: 1;
-      animation: wm-draw 0.42s var(--ease-out) calc(0.2s + var(--ring, 0) * var(--wm-step)) both;
-    }
-    /* a wire between two nodes of one ring waits until both are on */
-    .wm-edge.wm-same {
-      animation-delay: calc(0.45s + var(--ring, 0) * var(--wm-step));
-    }
-    /* Signals travel the wires after the map has assembled, outward ring by ring.
-       Invisible until a run starts (the keyframes carry the opacity); one pass, all finished by about 4.9 s (WCAG 2.2.2) */
-    .wm-pulse {
-      stroke-dasharray: 0.045 0.955;
-      animation: signal 2s linear calc(1.9s + var(--ring, 0) * 0.18s) 1 both;
-    }
-    .wm-pulse.wm-same {
-      animation-delay: calc(2.2s + var(--ring, 0) * 0.18s);
-    }
     /* Lit and dimmed items ease in and out in 180 ms */
+    .wm-node {
+      transition: opacity 0.18s var(--ease-out, ease-out);
+    }
     .wm-edge {
       transition:
-        stroke 0.18s var(--ease-out),
-        stroke-width 0.18s var(--ease-out),
-        opacity 0.18s var(--ease-out);
+        stroke 0.18s var(--ease-out, ease-out),
+        stroke-width 0.18s var(--ease-out, ease-out),
+        opacity 0.18s var(--ease-out, ease-out);
     }
     .wm-dot {
-      transition:
-        transform 0.18s var(--ease-out),
-        opacity 0.18s var(--ease-out);
+      transition: transform 0.18s var(--ease-out, ease-out);
     }
     :is(.wm-halo, .wm-core, .wm-ring) {
-      transition: opacity 0.18s var(--ease-out);
+      transition: opacity 0.18s var(--ease-out, ease-out);
     }
-    .wm-label-hover {
-      transition: opacity 0.18s var(--ease-out);
-    }
-    /* Pointing at a node: the ring breathes once, and a bright dash travels each lit wire toward it */
+    /* Pointing at a node: the ring breathes once, and a bright dash travels each lit wire toward it,
+       three passes at most, so the trace feels alive and then rests */
     .wm-node.src .wm-ring {
       transform-origin: 0 0;
-      animation: breathe 0.9s var(--ease-out) both;
-    }
-    .workmap svg[data-focus] .wm-pulse:not(.on) {
-      animation: none;
+      animation: breathe 0.9s var(--ease-out, ease-out) both;
     }
     .workmap svg[data-focus] .wm-pulse.on {
       stroke: #fff;
@@ -324,29 +261,6 @@
     }
     .workmap svg[data-focus] .wm-pulse.on.to-a {
       animation-name: signal-out;
-    }
-    /* One slow glow on the three threads once the map is built, ending by 4.8 s */
-    .k-thread .wm-halo {
-      transform-origin: 0 0;
-      animation: halo-glow 2.4s ease-in-out 2.4s 1 both;
-    }
-    .workmap svg[data-focus] .wm-halo {
-      animation: none;
-    }
-  }
-  @keyframes wm-draw {
-    from {
-      stroke-dashoffset: 1;
-    }
-  }
-  @keyframes ring-flash {
-    from {
-      opacity: 0.9;
-      transform: scale(0.7);
-    }
-    to {
-      opacity: 0;
-      transform: scale(1.9);
     }
   }
   @keyframes breathe {
@@ -390,12 +304,6 @@
     100% {
       stroke-dashoffset: 0.14;
       opacity: 0;
-    }
-  }
-  @keyframes halo-glow {
-    50% {
-      opacity: 0.45;
-      transform: scale(1.22);
     }
   }
 }

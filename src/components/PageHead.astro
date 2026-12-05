@@ -1,0 +1,31 @@
+---
+// The one page-head pattern on the instrument panel: a kicker (always present, so the h1 never moves),
+// the h1, then whatever the page puts in the default slot (usually a `.lead`). Padding is fixed in CSS
+// (`.page-head`), so head height depends on the text only. The `fig` slot adds a schematic on the right;
+// `after` renders a second wrap under the text (the case-study probe readouts).
+interface Props {
+  kicker: string;
+  title: string;
+  /** Extra classes on the header (for example `case-head`). */
+  class?: string;
+  /** Class on the h1 (the view-transition name of a research thread). */
+  titleClass?: string;
+  titleId?: string;
+  /** Names, such as the CV h1, are not translated. */
+  noTranslate?: boolean;
+}
+const { kicker, title, class: className, titleClass, titleId, noTranslate = false } = Astro.props;
+const hasFig = Astro.slots.has("fig");
+---
+
+<header class:list={["scope-panel page-head", className]}>
+  <div class:list={["wrap", hasFig && "head-split"]}>
+    <div class="head-text">
+      <p class="kicker">{kicker}</p>
+      <h1 id={titleId} class={titleClass} translate={noTranslate ? "no" : undefined}>{title}</h1>
+      <slot />
+    </div>
+    <slot name="fig" />
+  </div>
+  <slot name="after" />
+</header>

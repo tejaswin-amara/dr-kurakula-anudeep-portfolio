@@ -43,15 +43,3 @@ const { kind, size = 44, class: cls } = Astro.props;
     </>
   )}
 </svg>
-
-<script>
-  // The footer ground symbol puts this component on every page, so it carries the site-wide
-  // triggered reveals: research rows (symbol, wire, figure), trace nodes and the About timeline.
-  // Each is a one-shot entrance that ends in the element's natural, finished state.
-  import { reveal } from "../lib/inview";
-
-  reveal(".circuit-item", { threshold: 0.3, line: 0.85 });
-  reveal(".node > .node-mark", { threshold: 0.5, line: 0.75 });
-  reveal(".timeline", { threshold: 0.05, line: 0.85 });
-  reveal(".timeline > li", { threshold: 0.5, line: 0.75 });
-</script>

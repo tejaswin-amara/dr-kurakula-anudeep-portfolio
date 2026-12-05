@@ -35,3 +35,9 @@ The CV PDF built by `npm run build:pdf` (CI artifact `cv-pdf`) already uses the 
 Headshot, KL University course list, award and patent certificates, Google Scholar or GitHub links.
 
 Student co-author consent for the four 2026 group papers: pending. The papers are hidden (`"listed": false`) until the students agree.
+
+## Home page facts (6 Dec 2026)
+
+- The home page now reads "Ph.D., BITS Pilani (2026). Formerly Junior Research Fellow on the DRDO‑CARS project." in place of "Former Research Associate ... DRDO CAS". It is built from `profile.json`, `experience.json` and `paper-facts.json` in `src/lib/facts.ts`.
+- The home paper count is 8 published (listed and published), with "4 more accepted, 1 under review" in the detail line. The four accepted papers are the hidden student papers; only the count appears, never a title. Tests (`tests/facts.test.ts`, `tests/counts.spec.ts`) fail if the count or a hidden title leaks.
+- Colour contrast (`tests/contrast.test.ts`): in the light theme the chart colours `--chart-2` (1.93:1) and `--chart-3` (2.91:1) are below the 3:1 that WCAG 1.4.11 asks of graphics that carry meaning. The test records this as an expected failure. Needs a colour decision from the owner.

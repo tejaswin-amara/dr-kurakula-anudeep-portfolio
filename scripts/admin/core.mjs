@@ -1,4 +1,4 @@
-// The admin API, shared by the local server and the hosted Worker. It decides what is allowed
+// The admin API, shared by the local server and the hosted Vercel Functions. It decides what is allowed
 // (policy.mjs), validates and formats data files, and hands the result to a "store" (disk or GitHub).
 //
 // A store has: list() -> [{ path, version }], read(path) -> { text, version },

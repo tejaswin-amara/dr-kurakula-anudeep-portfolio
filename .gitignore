@@ -2,7 +2,7 @@
 node_modules/
 dist/
 .astro/
-.wrangler/
+.vercel/
 
 # Environment & local secrets
 .env
@@ -26,5 +26,3 @@ test-results/
 playwright-report/
 .lighthouseci/
 .admin-backups/
-.dev.vars
-.dev.vars.*

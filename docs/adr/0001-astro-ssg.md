@@ -17,4 +17,4 @@ Use **Astro (`output: 'static'`)** with typed JSON/Markdown content collections 
 
 - Zero runtime framework JS overhead and fast global caching.
 - Schema errors (missing titles, invalid years, malformed DOIs) fail CI at build time.
-- If server-side forms or interactive ML inference are ever needed, add a dedicated Cloudflare Worker route or external Hugging Face Space without re-architecting the site.
+- If server-side forms or interactive ML inference are ever needed, add a Vercel Function (`api/`) or an external Hugging Face Space without re-architecting the site.

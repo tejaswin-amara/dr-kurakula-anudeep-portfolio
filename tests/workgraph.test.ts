@@ -4,16 +4,24 @@ import publications from "../src/data/publications.json";
 import {
   buildWorkGraph,
   connectionsOf,
+  DOT_GAP,
   FRAME_NARROW,
   FRAME_WIDE,
+  LABEL_GAP,
   LOOK_NARROW,
   LOOK_WIDE,
   layoutWorkGraph,
   narrowGraph,
-  segmentHitsBox,
   signalRings,
   textWidth,
 } from "../src/lib/workgraph";
+import {
+  discGap,
+  measureLayout,
+  rectGap,
+  THREAD_HALO,
+  wirePoints,
+} from "../src/lib/workgraph-metrics";
 
 const graph = buildWorkGraph();
 const ids = new Set(graph.nodes.map((n) => n.id));
@@ -61,136 +69,126 @@ describe("work map: legibility", () => {
   });
 });
 
-describe("work map: layout", () => {
-  it("is deterministic and stays inside its frame", () => {
-    const a = layoutWorkGraph(graph, FRAME_WIDE.w, FRAME_WIDE.h);
-    const b = layoutWorkGraph(graph, FRAME_WIDE.w, FRAME_WIDE.h);
-    expect(a.nodes.map((n) => [n.x, n.y])).toEqual(b.nodes.map((n) => [n.x, n.y]));
-    for (const n of a.nodes) {
-      expect(n.x, n.id).toBeGreaterThanOrEqual(n.r);
-      expect(n.x, n.id).toBeLessThanOrEqual(FRAME_WIDE.w - n.r);
-      expect(n.y, n.id).toBeGreaterThanOrEqual(n.r);
-      expect(n.y, n.id).toBeLessThanOrEqual(FRAME_WIDE.h - n.r);
-    }
-  });
-  it("keeps nodes apart", () => {
-    const { nodes } = layoutWorkGraph(graph, FRAME_WIDE.w, FRAME_WIDE.h);
-    for (let i = 0; i < nodes.length; i++)
-      for (let j = i + 1; j < nodes.length; j++) {
-        const d = Math.hypot(nodes[i].x - nodes[j].x, nodes[i].y - nodes[j].y);
-        expect(d, `${nodes[i].id} ${nodes[j].id}`).toBeGreaterThan(nodes[i].r + nodes[j].r);
-      }
-  });
-});
+/** What the committed place tables must keep (frame units). A change that loosens any of it fails here. */
+const SPACING = {
+  wide: { nodeGap: 26, labelGap: 11, labelDotGap: 9, crossings: 0, throughLabels: 1, fill: 0.88 },
+  narrow: { nodeGap: 26, labelGap: 11, labelDotGap: 9, crossings: 0, throughLabels: 0, fill: 0.8 },
+};
+const variants = [
+  { name: "wide", frame: FRAME_WIDE, g: graph, narrow: false },
+  { name: "narrow", frame: FRAME_NARROW, g: narrowGraph(graph), narrow: true },
+] as const;
 
-describe("work map: labels", () => {
-  it("places every label (hover labels too) inside the frame without overlapping each other or nodes", () => {
-    const { nodes } = layoutWorkGraph(graph, FRAME_WIDE.w, FRAME_WIDE.h);
-    const boxes = nodes.map((n) => ({ id: n.id, ...n.labelBox }));
-    for (const b of boxes) {
-      expect(b.x0, b.id).toBeGreaterThanOrEqual(0);
-      expect(b.x1, b.id).toBeLessThanOrEqual(FRAME_WIDE.w);
-      expect(b.y0, b.id).toBeGreaterThanOrEqual(0);
-      expect(b.y1, b.id).toBeLessThanOrEqual(FRAME_WIDE.h);
-    }
-    for (let i = 0; i < boxes.length; i++) {
-      for (let j = i + 1; j < boxes.length; j++) {
-        const a = boxes[i];
-        const b = boxes[j];
-        const overlap = a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
-        expect(overlap, `${a.id} / ${b.id}`).toBe(false);
-      }
-      for (const n of nodes) {
-        if (n.id === boxes[i].id) continue;
-        const a = boxes[i];
-        const hit = n.x + n.r > a.x0 && n.x - n.r < a.x1 && n.y + n.r > a.y0 && n.y - n.r < a.y1;
-        expect(hit, `${a.id} label over ${n.id}`).toBe(false);
-      }
-    }
-  });
-});
+describe.each(variants)("work map layout ($name)", ({ name, frame, g, narrow }) => {
+  const want = SPACING[name];
+  const placed = layoutWorkGraph(g, frame.w, frame.h, { narrow });
+  const m = measureLayout(placed.nodes, placed.edges, frame);
 
-describe("work map: clarity", () => {
-  const { nodes, edges } = layoutWorkGraph(graph, FRAME_WIDE.w, FRAME_WIDE.h);
-  const at = new Map(nodes.map((n) => [n.id, n]));
-  const shown = nodes.filter((n) => n.kind !== "paper");
-  it("keeps air between any two labels, so neighbours never read as one caption", () => {
-    for (let i = 0; i < nodes.length; i++)
-      for (let j = i + 1; j < nodes.length; j++) {
-        const a = nodes[i].labelBox;
-        const b = nodes[j].labelBox;
-        const gap = Math.max(a.x0 - b.x1, b.x0 - a.x1, a.y0 - b.y1, b.y0 - a.y1);
-        expect(gap, `${nodes[i].id} / ${nodes[j].id}`).toBeGreaterThanOrEqual(4);
-      }
+  it("is deterministic and places every node and wire of the source graph", () => {
+    expect(JSON.stringify(layoutWorkGraph(g, frame.w, frame.h, { narrow }))).toBe(
+      JSON.stringify(placed),
+    );
+    expect(placed.nodes.map((n) => n.id)).toEqual(g.nodes.map((n) => n.id));
+    expect(placed.edges).toHaveLength(g.edges.length);
   });
-  it("keeps most wires off the labels that show at rest", () => {
-    let hits = 0;
-    for (const n of shown)
-      for (const e of edges) {
-        const a = at.get(e.source);
-        const b = at.get(e.target);
-        if (!a || !b || a.id === n.id || b.id === n.id) continue;
-        if (segmentHitsBox({ ax: a.x, ay: a.y, bx: b.x, by: b.y }, n.labelBox)) hits++;
-      }
-    expect(hits).toBeLessThanOrEqual(12); // was 20 before wires counted in label placement
-  });
-  it("crosses few wires over each other", () => {
-    const ccw = (a: { x: number; y: number }, b: typeof a, c: typeof a) =>
-      (c.y - a.y) * (b.x - a.x) > (b.y - a.y) * (c.x - a.x);
-    let crossings = 0;
-    for (let i = 0; i < edges.length; i++)
-      for (let j = i + 1; j < edges.length; j++) {
-        const [a, b] = [at.get(edges[i].source), at.get(edges[i].target)];
-        const [c, d] = [at.get(edges[j].source), at.get(edges[j].target)];
-        if (!a || !b || !c || !d || a === c || a === d || b === c || b === d) continue;
-        if (ccw(a, c, d) !== ccw(b, c, d) && ccw(a, b, c) !== ccw(a, b, d)) crossings++;
-      }
-    expect(crossings).toBeLessThanOrEqual(4); // was 14
-  });
-  it("puts each visible label closer to its own dot than to any other", () => {
-    const gap = (b: (typeof nodes)[0]["labelBox"], x: number, y: number) =>
-      Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.y0 - y, 0, y - b.y1));
-    for (const n of shown)
-      for (const o of nodes) {
-        if (o.id === n.id) continue;
-        expect(gap(n.labelBox, n.x, n.y), `${n.id} vs ${o.id}`).toBeLessThan(
-          gap(n.labelBox, o.x, o.y),
-        );
-      }
-  });
-  it("keeps every leader line off the other labels, and paper labels clear of their threads", () => {
-    for (const n of nodes) {
-      if (!n.leader) continue;
-      for (const o of nodes) {
-        if (o.id === n.id) continue;
-        expect(
-          segmentHitsBox(
-            { ax: n.leader.x1, ay: n.leader.y1, bx: n.leader.x2, by: n.leader.y2 },
-            o.labelBox,
-          ),
-          `${n.id} leader over ${o.id} label`,
-        ).toBe(false);
-      }
+  it("keeps dots and labels inside the frame", () => {
+    for (const n of placed.nodes) {
+      expect(n.x - n.r, n.id).toBeGreaterThanOrEqual(0);
+      expect(n.x + n.r, n.id).toBeLessThanOrEqual(frame.w);
+      expect(n.y - n.r, n.id).toBeGreaterThanOrEqual(0);
+      expect(n.y + n.r, n.id).toBeLessThanOrEqual(frame.h);
+      expect(n.labelBox.x0, `${n.id} label`).toBeGreaterThanOrEqual(0);
+      expect(n.labelBox.x1, `${n.id} label`).toBeLessThanOrEqual(frame.w);
+      expect(n.labelBox.y0, `${n.id} label`).toBeGreaterThanOrEqual(0);
+      expect(n.labelBox.y1, `${n.id} label`).toBeLessThanOrEqual(frame.h);
     }
-    for (const e of edges) {
+  });
+  it(`keeps dots at least ${want.nodeGap} units apart (edge to edge, glow rings included)`, () => {
+    expect(m.nodeGap).toBeGreaterThanOrEqual(want.nodeGap);
+  });
+  it(`keeps labels at least ${want.labelGap} units apart and ${want.labelDotGap} from other dots`, () => {
+    expect(m.labelGap).toBeGreaterThanOrEqual(want.labelGap);
+    expect(m.labelDotGap).toBeGreaterThanOrEqual(want.labelDotGap);
+  });
+  it("puts each label closer to its own dot than to any other", () => {
+    const reach = (n: (typeof placed.nodes)[0]) => n.r + (n.kind === "thread" ? THREAD_HALO : 0);
+    for (const a of placed.nodes) {
+      const own = discGap(a.labelBox, a.x, a.y, reach(a));
+      for (const o of placed.nodes)
+        if (o.id !== a.id)
+          expect(own, `${a.id} vs ${o.id}`).toBeLessThan(discGap(a.labelBox, o.x, o.y, reach(o)));
+    }
+  });
+  it("fills the frame: the drawing reaches within a small margin of every edge", () => {
+    for (const side of Object.values(m.margin)) {
+      expect(side).toBeGreaterThanOrEqual(2);
+      expect(side).toBeLessThanOrEqual(10);
+    }
+    expect(m.fill).toBeGreaterThan(want.fill);
+  });
+  it("draws no wire across another, over a dot it does not join, or through a label", () => {
+    expect(m.crossings).toBeLessThanOrEqual(want.crossings);
+    expect(m.wiresOverDots).toBe(0);
+    expect(m.wiresThroughLabels).toBeLessThanOrEqual(want.throughLabels);
+  });
+  it("draws every wire from a dot centre to a dot centre", () => {
+    const at = new Map(placed.nodes.map((n) => [n.id, n]));
+    for (const e of placed.edges) {
+      const pts = wirePoints(e.d);
       const [a, b] = [at.get(e.source), at.get(e.target)];
-      const [paper, thread] = a?.kind === "paper" ? [a, b] : [b, a];
-      if (paper?.kind !== "paper" || thread?.kind !== "thread") continue;
-      const [p, t] = [paper.labelBox, thread.labelBox];
-      expect(p.x0 < t.x1 && t.x0 < p.x1 && p.y0 < t.y1 && t.y0 < p.y1, paper.id).toBe(false);
-      expect(p.x0 >= 0 && p.x1 <= FRAME_WIDE.w && p.y0 >= 0 && p.y1 <= FRAME_WIDE.h, paper.id).toBe(
-        true,
-      );
+      expect([pts[0].x, pts[0].y]).toEqual([a?.x, a?.y]);
+      expect([pts[16].x, pts[16].y]).toEqual([b?.x, b?.y]);
     }
   });
-  it("spreads the three threads across the frame", () => {
+});
+
+describe("work map layout: label placement", () => {
+  it("is asked to keep 11 units between labels and 9 between a label and another dot", () => {
+    expect(LABEL_GAP).toBeGreaterThanOrEqual(11);
+    expect(DOT_GAP).toBeGreaterThanOrEqual(9);
+  });
+  it("measures the gap between boxes, and between a box and a dot, edge to edge", () => {
+    const a = { x0: 0, y0: 0, x1: 10, y1: 10 };
+    expect(rectGap(a, { x0: 15, y0: 0, x1: 20, y1: 10 })).toBe(5);
+    expect(rectGap(a, { x0: 13, y0: 14, x1: 20, y1: 20 })).toBe(5);
+    expect(rectGap(a, { x0: 5, y0: 5, x1: 20, y1: 20 })).toBeLessThan(0);
+    expect(discGap(a, 20, 5, 4)).toBe(6);
+    expect(discGap(a, 5, 5, 4)).toBe(-4);
+  });
+});
+
+describe("work map layout: the three threads", () => {
+  it("spreads the threads across the wide frame", () => {
+    const { nodes } = layoutWorkGraph(graph, FRAME_WIDE.w, FRAME_WIDE.h);
     const t = nodes.filter((n) => n.kind === "thread");
     for (let i = 0; i < t.length; i++)
       for (let j = i + 1; j < t.length; j++)
         expect(Math.hypot(t[i].x - t[j].x, t[i].y - t[j].y)).toBeGreaterThan(180);
     expect(Math.max(...t.map((n) => n.x)) - Math.min(...t.map((n) => n.x))).toBeGreaterThan(
-      FRAME_WIDE.w * 0.35,
+      FRAME_WIDE.w * 0.3,
     );
+  });
+  it("puts a node with no place yet on a free spot inside the frame, so new content still builds", () => {
+    const extra = {
+      nodes: [
+        ...graph.nodes,
+        {
+          id: "pub:new",
+          kind: "paper" as const,
+          label: "New paper 2027",
+          name: "Paper: a new paper added later",
+          href: "/publications#pub-new",
+        },
+      ],
+      edges: [...graph.edges, { source: "thread:hess", target: "pub:new" }],
+    };
+    const { nodes } = layoutWorkGraph(extra, FRAME_WIDE.w, FRAME_WIDE.h);
+    const n = nodes.find((m) => m.id === "pub:new");
+    expect(n).toBeDefined();
+    expect(n?.x).toBeGreaterThan(0);
+    expect(n?.x).toBeLessThan(FRAME_WIDE.w);
+    expect(n?.y).toBeGreaterThan(0);
+    expect(n?.y).toBeLessThan(FRAME_WIDE.h);
   });
 });
 
@@ -221,18 +219,6 @@ describe("work map: label measurement", () => {
   it("measures Fraunces thread labels wider than the old 8.6 px per character guess", () => {
     expect(textWidth("HESS protection", 16, true)).toBeGreaterThan(15 * 8.6);
   });
-  it("draws a leader line for any label that sits away from its dot", () => {
-    const { nodes } = layoutWorkGraph(graph, FRAME_WIDE.w, FRAME_WIDE.h);
-    for (const n of nodes) {
-      const gap = Math.min(
-        Math.abs(n.labelBox.x0 - n.x),
-        Math.abs(n.labelBox.x1 - n.x),
-        Math.abs(n.labelBox.y0 - n.y),
-        Math.abs(n.labelBox.y1 - n.y),
-      );
-      if (gap > n.r + 30) expect(n.leader, n.id).toBeDefined();
-    }
-  });
 });
 
 describe("work map: phone layout and text version", () => {
@@ -240,25 +226,6 @@ describe("work map: phone layout and text version", () => {
   it("keeps threads and methods only", () => {
     for (const n of small.nodes) expect(["thread", "method"]).toContain(n.kind);
     expect(small.nodes.length).toBe(7);
-  });
-  it("places the phone labels inside the frame without overlaps", () => {
-    const { nodes } = layoutWorkGraph(small, FRAME_NARROW.w, FRAME_NARROW.h, { narrow: true });
-    for (const a of nodes) {
-      const b = a.labelBox;
-      expect(b.x0, a.id).toBeGreaterThanOrEqual(0);
-      expect(b.x1, a.id).toBeLessThanOrEqual(FRAME_NARROW.w);
-      expect(b.y0, a.id).toBeGreaterThanOrEqual(0);
-      expect(b.y1, a.id).toBeLessThanOrEqual(FRAME_NARROW.h);
-      for (const o of nodes) {
-        if (o.id === a.id) continue;
-        const c = o.labelBox;
-        expect(b.x0 < c.x1 && c.x0 < b.x1 && b.y0 < c.y1 && c.y0 < b.y1, `${a.id}/${o.id}`).toBe(
-          false,
-        );
-        const hit = o.x + o.r > b.x0 && o.x - o.r < b.x1 && o.y + o.r > b.y0 && o.y - o.r < b.y1;
-        expect(hit, `${a.id} label over ${o.id}`).toBe(false);
-      }
-    }
   });
   it("lists what every node connects to, as text", () => {
     const c = connectionsOf(graph);

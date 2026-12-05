@@ -16,6 +16,7 @@ a11y:
   npm run build
   npm run test:e2e
 
-deploy:
+# Production deploys come from CI (the deploy-vercel job, see README); this only builds what it would publish.
+vercel-build:
   npm run verify
-  npx wrangler deploy
+  npm run vercel-build

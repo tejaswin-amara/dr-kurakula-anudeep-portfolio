@@ -2,11 +2,13 @@
 import "../styles/fonts.css";
 import "../styles/global.css";
 import "../styles/placement.css";
-import displayUrl from "@fontsource-variable/fraunces/files/fraunces-latin-soft-normal.woff2?url";
 import textUrl from "@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url";
 import SchematicSymbol from "../components/SchematicSymbol.astro";
+import ThemeToggle from "../components/ThemeToggle.astro";
 import profile from "../data/profile.json";
+import displayUrl from "../fonts/fraunces-latin-soft-subset.woff2?url";
 import { nav } from "../lib/site";
+import { themeInitHash, themeInitScript } from "../lib/theme-init";
 
 interface Props {
   title: string;
@@ -17,6 +19,8 @@ interface Props {
 }
 
 const { title, description = profile.headline, jsonLd, noindex = false } = Astro.props;
+// The theme script in <head> is inline, so the strict CSP needs its hash (Astro only hashes the scripts it bundles).
+Astro.csp?.insertScriptHash(themeInitHash);
 const currentPath = Astro.url.pathname.replace(/\/$/, "") || "/";
 const canonical = new URL(currentPath, Astro.site).href;
 const fullTitle = `${title} | ${profile.name}`;
@@ -57,8 +61,10 @@ const isCurrent = (href: string) => currentPath === href || currentPath.startsWi
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
-    <meta name="theme-color" content="#f5f7f6" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0e1617" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f5f7f6" media="(prefers-color-scheme: light)" data-scheme="light" />
+    <meta name="theme-color" content="#0e1617" media="(prefers-color-scheme: dark)" data-scheme="dark" />
+    <!-- Before first paint: mark the page as scripted and apply a stored theme. Its hash is added to the CSP above. -->
+    <script is:inline set:html={themeInitScript} />
     <link rel="preload" href={displayUrl} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={textUrl} as="font" type="font/woff2" crossorigin />
     {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
@@ -101,6 +107,7 @@ const isCurrent = (href: string) => currentPath === href || currentPath.startsWi
           ))}
         </nav>
         <a class="btn btn-small header-cv" href="/cv" aria-current={isCurrent("/cv") ? "page" : undefined}>CV</a>
+        <ThemeToggle />
       </div>
     </header>
 
@@ -125,93 +132,10 @@ const isCurrent = (href: string) => currentPath === href || currentPath.startsWi
       </div>
     </footer>
     <script>
-      import { initScroll } from "../lib/scroll";
+      import { initMotion } from "../lib/motion";
 
-      initScroll();
-
-      // Motion that answers the signal: nodes flash as the trace reaches them, the ground receives it,
-      // probe readouts count up once. All of it is skipped when reduced motion is requested.
-      if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObserver" in window) {
-        // Nodes: one flash when a mark first crosses the reading line (marks already above it at load stay quiet)
-        const marks = document.querySelectorAll<HTMLElement>(".node > .node-mark");
-        if (marks.length) {
-          let armed = false;
-          const nodeIO = new IntersectionObserver(
-            (entries) => {
-              for (const e of entries) {
-                if (!e.isIntersecting) continue;
-                if (armed) e.target.classList.add("is-hit");
-                nodeIO.unobserve(e.target);
-              }
-              armed = true;
-            },
-            { rootMargin: "0px 0px -55% 0px" },
-          );
-          for (const m of marks) nodeIO.observe(m);
-        }
-
-        const countUp = (el: HTMLElement) => {
-          const text = (el.textContent ?? "").trim();
-          const nums = text.match(/\d[\d,]*(?:\.\d+)?/g);
-          if (!nums || nums.length !== 1) return;
-          const raw = nums[0];
-          const target = Number.parseFloat(raw.replace(/,/g, ""));
-          if (!Number.isFinite(target) || target === 0) return;
-          const at = text.indexOf(raw);
-          const pre = text.slice(0, at);
-          const post = text.slice(at + raw.length);
-          const decimals = raw.includes(".") ? raw.split(".")[1].length : 0;
-          const group = raw.includes(",");
-          const fmt = (v: number) =>
-            pre +
-            v.toLocaleString("en-US", {
-              minimumFractionDigits: decimals,
-              maximumFractionDigits: decimals,
-              useGrouping: group,
-            }) +
-            post;
-          // The real value stays in the DOM (read by screen readers, holds the layout); a visual copy counts on top.
-          const final = document.createElement("span");
-          final.className = "sv-final";
-          final.textContent = text;
-          const live = document.createElement("span");
-          live.className = "sv-live";
-          live.setAttribute("aria-hidden", "true");
-          live.textContent = fmt(0);
-          el.replaceChildren(final, live);
-          // 0.9 s ease-out cubic (1 - (1 - t)^3), on the frame clock
-          const t0 = performance.now();
-          const step = (now: number) => {
-            const t = Math.min(1, Math.max(0, (now - t0) / 900));
-            live.textContent = fmt(target * (1 - (1 - t) ** 3));
-            if (t < 1) requestAnimationFrame(step);
-            else el.replaceChildren(text);
-          };
-          requestAnimationFrame(step);
-        };
-
-        const stats = document.querySelectorAll<HTMLElement>(".stat");
-        const ground = document.querySelector<SVGElement>(".footer-id .symbol");
-        for (const s of stats) s.classList.add("is-armed");
-        const viewIO = new IntersectionObserver(
-          (entries) => {
-            for (const e of entries) {
-              if (!e.isIntersecting) continue;
-              viewIO.unobserve(e.target);
-              if (e.target === ground) {
-                ground.classList.add("is-live");
-              } else {
-                e.target.classList.add("is-read");
-                const v = e.target.querySelector<HTMLElement>(".stat-value");
-                if (v) countUp(v);
-              }
-            }
-          },
-          { threshold: 0.6 },
-        );
-        for (const s of stats) viewIO.observe(s);
-        if (ground) viewIO.observe(ground);
-      }
+      // One deferred module: reveals, node flashes, probe count-up, pings, the figure flow, smooth scroll.
+      initMotion();
     </script>
   </body>
 </html>

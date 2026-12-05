@@ -9,6 +9,7 @@ import profile from "../data/profile.json";
 import results from "../data/results.json";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { sortPublicationsDesc } from "../lib/bibtex";
+import { credentialLine, paperCounts } from "../lib/facts";
 import { personLd as buildPersonLd } from "../lib/jsonld";
 import { listedPublications } from "../lib/publications";
 import { byStartDesc } from "../lib/site";
@@ -21,8 +22,6 @@ const hilEfficiency = results.efficiencyProgression.find((d) =>
 )?.value;
 
 const allPubs = await listedPublications();
-// The headline count covers every paper in the data, including the student papers kept off the lists until consent.
-const everyPaper = await getCollection("publications");
 const published = sortPublicationsDesc(allPubs.filter((p) => p.status === "published"));
 const recent = published.slice(0, 4);
 const accepted = allPubs.filter((p) => p.status === "accepted");
@@ -36,9 +35,9 @@ if (!grant) throw new Error("profile.json: recognition needs a grant entry");
 // Key figures are derived from the data files, so they cannot drift from the lists.
 const stats = [
   {
-    value: String(everyPaper.length),
+    value: String(paperCounts.published),
     label: "Published papers",
-    detail: "Conferences and journals papers",
+    detail: `${paperCounts.journals} journal, ${paperCounts.published - paperCounts.journals} conference. ${paperCounts.accepted} more accepted, ${paperCounts.underReview} under review.`,
   },
   {
     value: String(patents.length),
@@ -89,7 +88,7 @@ const personLd = buildPersonLd(profile, Astro.site ?? "https://example.com");
         <h1 id="hero-heading" translate="no">{profile.name}</h1>
         <p class="kicker">Assistant Professor, {profile.institution}</p>
         <p class="hero-former">
-          Former Research Associate BITS Pilani Hyderabad Campus and Former Junior Research Fellow (JRF) DRDO CAS
+          {credentialLine}
         </p>
         <p class="lead">{noBreak(profile.headline)}</p>
         <div class="button-row no-print">
@@ -202,19 +201,3 @@ const personLd = buildPersonLd(profile, Astro.site ?? "https://example.com");
     </div>
   </section>
 </BaseLayout>
-
-<script>
-  // The open terminal above the contact details pings once when the band comes into view.
-  const band = document.querySelector<HTMLElement>('.contact-band');
-  if (band && !matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window) {
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((e) => e.isIntersecting)) return;
-        band.classList.add('is-live');
-        io.disconnect();
-      },
-      { threshold: 0.4 },
-    );
-    io.observe(band);
-  }
-</script>

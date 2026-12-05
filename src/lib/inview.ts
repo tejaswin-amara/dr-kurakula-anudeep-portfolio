@@ -6,6 +6,11 @@
 // The default is therefore the finished state: no JavaScript, reduced motion, print, no
 // IntersectionObserver, or an automated capture (navigator.webdriver) never hide anything.
 // `stagger` numbers matching descendants with a --i custom property (set from JS, so CSP-safe).
+//
+// A jump (End key, anchor link, scrollbar drag, restored position) can carry an element from below the
+// trigger line to above the viewport between two observer callbacks. IntersectionObserver reports only
+// changes, and "not visible" to "not visible" is none, so such an element would keep rv-wait. A passive
+// scroll sweep (below) reveals every waiting element whose top has scrolled past the viewport edge.
 
 interface RevealOptions {
   /** Descendant selector whose matches get --i = 0, 1, 2 ... for CSS staggers. */
@@ -18,12 +23,32 @@ interface RevealOptions {
 
 const observers = new Map<string, IntersectionObserver>();
 let printHooked = false;
+let sweepHooked = false;
+let sweepFrame = 0;
+
+function show(el: HTMLElement): void {
+  el.classList.remove("rv-wait");
+  el.classList.add("rv-in");
+}
+
+/** Reveals waiting elements that a jump carried above the viewport. Unhooks itself when none are left. */
+function sweepPassed(): void {
+  sweepFrame = 0;
+  const waiting = document.querySelectorAll<HTMLElement>(".rv-wait");
+  for (const el of waiting) if (el.getBoundingClientRect().top < 0) show(el);
+  if (!document.querySelector(".rv-wait")) {
+    removeEventListener("scroll", queueSweep);
+    removeEventListener("scrollend", sweepPassed);
+    sweepHooked = false;
+  }
+}
+
+function queueSweep(): void {
+  if (!sweepFrame) sweepFrame = requestAnimationFrame(sweepPassed);
+}
 
 function revealAllNow(): void {
-  for (const el of document.querySelectorAll<HTMLElement>(".rv-wait")) {
-    el.classList.remove("rv-wait");
-    el.classList.add("rv-in");
-  }
+  for (const el of document.querySelectorAll<HTMLElement>(".rv-wait")) show(el);
 }
 
 export function reveal(
@@ -54,8 +79,7 @@ export function reveal(
             // Entered the trigger zone, or already scrolled past it (a jump, an anchor, a restored scroll position).
             if (!entry.isIntersecting && entry.boundingClientRect.top >= 0) continue;
             const el = entry.target as HTMLElement;
-            el.classList.add("rv-in");
-            el.classList.remove("rv-wait");
+            show(el);
             io?.unobserve(el);
           }
         },
@@ -79,5 +103,11 @@ export function reveal(
     const io = observerFor(Math.max(0.01, Math.floor(t * 20) / 20 || 0.01));
     if (rect.top > innerHeight * line) el.classList.add("rv-wait");
     io.observe(el);
+  }
+
+  if (!sweepHooked && document.querySelector(".rv-wait")) {
+    sweepHooked = true;
+    addEventListener("scroll", queueSweep, { passive: true });
+    addEventListener("scrollend", sweepPassed);
   }
 }

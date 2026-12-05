@@ -1,4 +1,4 @@
-// The admin tools shared by the local dashboard and the hosted Worker: validation, formatting,
+// The admin tools shared by the local dashboard and the hosted Vercel Functions: validation, formatting,
 // the path allowlist, and the local server (token, host, origin, writes, backups).
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -95,11 +95,16 @@ describe("classify (the allowlist)", () => {
     expect(classify("public/img/headshot.webp")).toBe("image");
   });
 
-  it("refuses the Worker, CI, deploy config, dependencies, tests, scripts and traversal", () => {
+  it("refuses server code, CI, deploy config, dependencies, tests, scripts and traversal", () => {
     for (const p of [
       "worker/index.mjs",
       "worker/auth.mjs",
       "wrangler.jsonc",
+      "api/admin/ui.ts",
+      "api/admin/[...path].ts",
+      "server/admin/handler.ts",
+      "server/ratelimit.ts",
+      "vercel.json",
       ".github/workflows/ci.yml",
       "package.json",
       "package-lock.json",
@@ -107,6 +112,7 @@ describe("classify (the allowlist)", () => {
       "tests/admin.test.ts",
       "astro.config.mjs",
       "public/_headers",
+      "public/_redirects",
       "public/_admin/app.js",
       "src/lib/jsonld.ts",
       "src/pages/llms.txt.ts",
@@ -460,17 +466,14 @@ describe("local store", () => {
 
 describe("deploy files", () => {
   it("keeps the admin assets private and out of search", () => {
-    const headers = readFileSync("public/_headers", "utf8");
-    expect(headers).toMatch(
-      /\/_admin\/\*\n\s+Cache-Control: no-store\n\s+X-Robots-Tag: noindex, nofollow/,
-    );
+    const rules: { source: string; headers: { key: string; value: string }[] }[] = JSON.parse(
+      readFileSync("vercel.json", "utf8"),
+    ).headers;
+    const admin = rules.find((r) => r.source === "/_admin/(.*)")?.headers ?? [];
+    expect(admin).toContainEqual({ key: "Cache-Control", value: "no-store" });
+    expect(admin).toContainEqual({ key: "X-Robots-Tag", value: "noindex, nofollow" });
     const robots = readFileSync("public/robots.txt", "utf8");
     expect(robots).toContain("Disallow: /admin");
     expect(robots).toContain("Disallow: /_admin/");
-  });
-  it("turns on Worker observability", () => {
-    expect(readFileSync("wrangler.jsonc", "utf8")).toMatch(
-      /"observability":\s*\{\s*"enabled":\s*true/,
-    );
   });
 });

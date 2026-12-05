@@ -1,6 +1,6 @@
 // Writes JSON the way Biome formats this repo's data files (2 spaces, 100 columns): objects are
 // always expanded, and an array of plain values stays on one line when it fits. Used by both the
-// local dashboard and the hosted /admin Worker, so a save never leaves the files "unformatted" for CI.
+// local dashboard and the hosted /admin Functions, so a save never leaves the files "unformatted" for CI.
 const WIDTH = 100;
 const isPlain = (v) => v === null || typeof v !== "object";
 const pad = (n) => " ".repeat(n);

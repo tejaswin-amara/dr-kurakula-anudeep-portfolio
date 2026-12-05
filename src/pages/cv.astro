@@ -1,6 +1,7 @@
 ---
 import "../styles/highlights.css";
 import { getCollection } from "astro:content";
+import PageHead from "../components/PageHead.astro";
 import profile from "../data/profile.json";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { sortPublicationsDesc } from "../lib/bibtex";
@@ -18,19 +19,15 @@ const publications = sortPublicationsDesc(await listedPublications());
   title="Curriculum vitae"
   description="Public academic curriculum vitae of Dr. Kurakula Anudeep."
 >
-  <header class="scope-panel page-head cv-head" slot="hero">
-    <div class="wrap">
-      <p class="kicker">Curriculum vitae</p>
-      <h1 translate="no">{profile.name}</h1>
-      <p class="lead">{profile.role}, {profile.institution}.</p>
-      <ul class="cv-contact">
-        <li>{profile.location}</li>
-        <li>{profile.email}</li>
-        <li>ORCID {profile.orcid}</li>
-        <li>linkedin.com/in/anudeepkurakula</li>
-      </ul>
-    </div>
-  </header>
+  <PageHead slot="hero" class="cv-head" kicker="Curriculum vitae" title={profile.name} noTranslate>
+    <p class="lead">{profile.role}, {profile.institution}.</p>
+    <ul class="cv-contact">
+      <li>{profile.location}</li>
+      <li>{profile.email}</li>
+      <li>ORCID {profile.orcid}</li>
+      <li>linkedin.com/in/anudeepkurakula</li>
+    </ul>
+  </PageHead>
 
   <div class="wrap page cv">
     <div class="traced">

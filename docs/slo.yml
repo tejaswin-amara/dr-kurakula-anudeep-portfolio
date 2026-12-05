@@ -1,6 +1,6 @@
 service: dr-kurakula-anudeep-portfolio
-platform: cloudflare-workers-static-assets
-url: https://dr-kurakula-anudeep.tejaswinamara.workers.dev
+platform: vercel-static
+url: https://dr-kurakula-anudeep.vercel.app
 objectives:
   - name: availability
     target: 99.9

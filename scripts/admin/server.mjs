@@ -1,5 +1,5 @@
 // Local admin dashboard. Run: npm run admin. Listens on 127.0.0.1 only and needs the one-time token
-// printed at start-up. Edits files on disk; it never runs git. The hosted version is worker/index.mjs.
+// printed at start-up. Edits files on disk; it never runs git. The hosted version is api/admin/ (Vercel Functions).
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";

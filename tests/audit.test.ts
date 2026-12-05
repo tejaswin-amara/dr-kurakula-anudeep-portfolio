@@ -135,46 +135,72 @@ describe("citation details", () => {
   });
 });
 
-describe("deploy credentials are scoped to the deploy step", () => {
+describe("deploy credentials are scoped to the deploy steps", () => {
   const ci = readFileSync(".github/workflows/ci.yml", "utf8");
-  const deploy = ci.slice(ci.indexOf("\n  deploy:"));
-  const step = deploy.indexOf("- name: Deploy to Cloudflare Workers");
-  it("keeps CLOUDFLARE_* out of every step before the deploy step", () => {
-    expect(step).toBeGreaterThan(0);
-    expect(deploy.slice(0, step)).not.toContain("CLOUDFLARE_");
-    expect(deploy.slice(step)).toContain("CLOUDFLARE_API_TOKEN");
+  const start = ci.indexOf("\n  deploy-vercel:");
+  const job = ci.slice(start);
+  // Every step of the job, by name. Only these two may see Vercel credentials.
+  const steps = job.split(/\n {6}- name: /).slice(1);
+  const allowed = ["Pull Vercel project settings", "Deploy to Vercel"];
+  it("has a deploy-vercel job that waits for verify and stays off until VERCEL_CI_DEPLOY is set", () => {
+    expect(start).toBeGreaterThan(0);
+    expect(job).toMatch(/needs:\s*\[verify\]/);
+    expect(job).toContain("github.ref == 'refs/heads/main'");
+    expect(job).toContain("github.event_name == 'push'");
+    expect(job).toContain("vars.VERCEL_CI_DEPLOY == 'true'");
+    expect(job).toContain("deploy --prebuilt --prod");
+  });
+  it("keeps every Vercel secret out of every step except pull and deploy", () => {
+    expect(steps.map((x) => x.split("\n")[0]).filter((n) => allowed.includes(n))).toEqual(allowed);
+    for (const step of steps) {
+      const name = step.split("\n")[0];
+      if (allowed.includes(name)) expect(step, name).toContain("secrets.VERCEL_TOKEN");
+      else expect(step, name).not.toMatch(/VERCEL_(TOKEN|ORG_ID|PROJECT_ID)/);
+    }
+    // Nothing above the first step (job-level env, for example) carries them either.
+    expect(job.slice(0, job.indexOf("\n      - name:"))).not.toMatch(
+      /VERCEL_(TOKEN|ORG_ID|PROJECT_ID)/,
+    );
+  });
+  it("never prints a secret and leaves no Cloudflare deploy behind", () => {
+    expect(ci).not.toMatch(/echo[^\n]*secrets\./);
+    expect(ci).not.toMatch(/wrangler|CLOUDFLARE_|CF_CI_DEPLOY/i);
+    expect(ci).not.toMatch(/\n {2}deploy:/);
   });
 });
 
-describe("canonical deployment URL", () => {
+describe("canonical deployment URL (Vercel only, ADR 0007)", () => {
   const site = /site:\s*"([^"]+)"/.exec(read("astro.config.mjs"))?.[1] ?? "";
   const files = [
     "README.md",
     "SECURITY.md",
     "astro.config.mjs",
-    ...["docs", "src", "public", "scripts"].flatMap(walk),
+    "vercel.json",
+    ...["docs", "src", "public", "scripts", "api", "server", ".github"].flatMap(walk),
   ].filter((f) => /\.(md|mjs|ts|tsx|astro|json|txt|yml|css|js)$/.test(f));
 
-  it("reads the site from astro.config.mjs", () => {
-    expect(site).toMatch(/^https:\/\/[^/]+\.workers\.dev$/);
+  it("reads the site from astro.config.mjs and it is the one vercel.app origin", () => {
+    expect(site).toMatch(/^https:\/\/[\w-]+\.vercel\.app$/);
   });
-  // A Vercel mirror is allowed only when README.md documents it on a line like
-  // "- **Vercel mirror:** https://<project>.vercel.app". Any other vercel.app host fails.
-  const mirror = /^- \*\*Vercel mirror:\*\* (https:\/\/[\w-]+\.vercel\.app)\s*$/m.exec(
-    read("README.md"),
-  )?.[1];
-  it("allows only the documented Vercel mirror host", () => {
-    const allowed = mirror ? new URL(mirror).host : null;
+  it("uses no other vercel.app host anywhere (README, docs, source, scripts, CI)", () => {
+    const host = new URL(site).host;
     const stray = files.flatMap((f) =>
       (read(f).match(/[\w-]+\.vercel\.app/gi) ?? [])
-        .filter((h) => h.toLowerCase() !== allowed)
+        .filter((h) => h.toLowerCase() !== host)
         .map((h) => `${f}: ${h}`),
     );
     expect(stray).toEqual([]);
   });
-  it("keeps canonical URLs on the primary origin even with a Vercel mirror", () => {
-    expect(read("astro.config.mjs")).not.toMatch(/vercel\.app/i);
-    expect(read("public/robots.txt")).not.toMatch(/vercel\.app/i);
+  it("has no workers.dev address left", () => {
+    const left = files.filter((f) => /https?:\/\/[\w.-]*workers\.dev/i.test(read(f)));
+    expect(left).toEqual([]);
+  });
+  it("points robots.txt, security.txt and the README at that origin", () => {
+    expect(read("public/robots.txt")).toContain(`Sitemap: ${site}/sitemap.xml`);
+    expect(read("public/.well-known/security.txt")).toContain(
+      `Canonical: ${site}/.well-known/security.txt`,
+    );
+    for (const f of ["README.md", "SECURITY.md"]) expect(read(f), f).toContain(site);
   });
   it("configures vercel.json for dist and noindex admin headers", () => {
     const v = JSON.parse(read("vercel.json"));
@@ -184,13 +210,6 @@ describe("canonical deployment URL", () => {
       const get = (k: string) => h.find((x: { key: string }) => x.key === k)?.value;
       expect(get("X-Robots-Tag")).toContain("noindex");
       expect(get("Cache-Control")).toBe("no-store");
-    }
-  });
-  it("uses only the canonical workers.dev host in README and SECURITY", () => {
-    for (const f of ["README.md", "SECURITY.md"]) {
-      const hosts = read(f).match(/https:\/\/[\w.-]+\.workers\.dev/g) ?? [];
-      expect(hosts.length).toBeGreaterThan(0);
-      for (const h of hosts) expect(h).toBe(site);
     }
   });
 });

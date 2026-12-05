@@ -1,5 +1,6 @@
 ---
 import "../styles/tables.css";
+import PageHead from "../components/PageHead.astro";
 import profile from "../data/profile.json";
 import BaseLayout from "../layouts/BaseLayout.astro";
 
@@ -31,15 +32,12 @@ const kadapaRecognition = profile.recognition.filter(
   title="Teaching and mentoring"
   description="Courses taught and assisted, the Embedded Systems and IoT research group at KL University, and student mentoring."
 >
-  <header class="scope-panel page-head" slot="hero">
-    <div class="wrap">
-      <h1>Teaching and mentoring</h1>
-      <p class="lead">
-        Faculty teaching in Kadapa, ten semesters as a teaching assistant at BITS Pilani, and now head
-        of the Embedded Systems and IoT research group at KL University, Hyderabad Campus.
-      </p>
-    </div>
-  </header>
+  <PageHead slot="hero" kicker="Teaching" title="Teaching and mentoring">
+    <p class="lead">
+      Faculty teaching in Kadapa, ten semesters as a teaching assistant at BITS Pilani, and now head
+      of the Embedded Systems and IoT research group at KL University, Hyderabad Campus.
+    </p>
+  </PageHead>
 
   <div class="wrap page">
     <div class="traced">
@@ -155,15 +153,10 @@ const kadapaRecognition = profile.recognition.filter(
   </div>
 
   <script>
-    import { reveal } from "../lib/inview";
     import { focusableWhenOverflowing } from "../lib/scrollable";
 
     for (const el of document.querySelectorAll<HTMLElement>(".dt-wrap[data-scroll-label]")) {
       focusableWhenOverflowing(el, el.dataset.scrollLabel);
     }
-
-    // Course rows reveal with a very short stagger; the two recognition items get an accent sweep.
-    reveal(".node > .table-wrap", { stagger: "tbody tr", threshold: 0.15 });
-    reveal(".recog-item", { threshold: 0.8 });
   </script>
 </BaseLayout>

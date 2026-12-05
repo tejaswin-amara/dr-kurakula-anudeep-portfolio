@@ -1,19 +1,11 @@
 // The work map on the home page: everything Dr. Anudeep has done, as one connected graph.
 // Papers and patents come from the data files (hidden papers stay hidden); the rest and the
-// connections are curated from the thesis and CV. The layout is computed at build time with
-// d3-force and a seeded random source, so the page ships a static SVG and no layout code.
-import {
-  forceCollide,
-  forceLink,
-  forceManyBody,
-  forceSimulation,
-  forceX,
-  forceY,
-  type SimulationLinkDatum,
-  type SimulationNodeDatum,
-} from "d3-force";
+// connections are curated from the thesis and CV. Dot places are a committed, searched table (see
+// PLACES_WIDE) and labels are placed against them at build time, so the page ships a static SVG and no
+// layout code.
 import patentsJson from "../data/patents.json";
 import publicationsJson from "../data/publications.json";
+import { THREAD_HALO, wirePoints } from "./workgraph-metrics";
 
 type NodeKind = "thread" | "method" | "paper" | "patent";
 
@@ -51,8 +43,6 @@ export interface PlacedNode extends WorkNode {
   labelBox: Box;
   /** Graph distance from the nearest research thread (threads are ring 0): the order nodes switch on. */
   ring: number;
-  /** A short line from the dot to a label that sits away from it. */
-  leader?: { x1: number; y1: number; x2: number; y2: number };
 }
 export interface PlacedEdge extends WorkEdge {
   /** Drawn from `source` (the end nearer a thread) to `target`, so a wire grows outward. */
@@ -361,19 +351,6 @@ export function connectionsOf(graph: {
   return out;
 }
 
-/** Where each thread sits, as a share of the frame; the forces arrange everything else.
- *  Chosen by searching positions for the fewest labels over wires and crossing wires (tests check). */
-const ANCHOR: Record<string, [number, number]> = {
-  "thread:hess": [0.38, 0.5],
-  "thread:twin": [0.75, 0.26],
-  "thread:iot": [0.54, 0.84],
-};
-const ANCHOR_NARROW: Record<string, [number, number]> = {
-  "thread:hess": [0.36, 0.48],
-  "thread:twin": [0.68, 0.13],
-  "thread:iot": [0.64, 0.82],
-};
-
 /** The map frames in SVG units. The wide frame is drawn at about 640 px (scale 0.96 or more), so labels stay at 13 px or more. */
 export const FRAME_WIDE = { w: 660, h: 528 } as const;
 export const FRAME_NARROW = { w: 280, h: 450 } as const;
@@ -471,122 +448,91 @@ function wrap(text: string, size: number, display: boolean, maxWidth: number): s
   return best;
 }
 
-const overlaps = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+/**
+ * Where every dot sits, in frame units. These tables are the result of an offline search
+ * (scripts/anneal-workgraph.ts) over dot places and label sides for the fewest wire crossings, the most
+ * room between dots and labels, and a drawing that fills the frame; tests/workgraph.test.ts holds the
+ * numbers they must keep. Edit the content and the tests tell you when to run the search again: a node
+ * missing from a table is put on the nearest free spot beside its first neighbour so the page still builds.
+ */
+const PLACES_WIDE: Record<string, [number, number]> = {
+  "thread:hess": [540, 333],
+  "thread:twin": [382, 191],
+  "thread:iot": [177, 105],
+  "method:ch3": [403, 357],
+  "method:ch4": [479, 490],
+  "method:ch5": [434, 396],
+  "method:ch6": [231, 332],
+  "method:hil": [444, 445],
+  "method:dma": [321, 157],
+  "method:rl": [314, 474],
+  "method:esp32": [95, 233],
+  "method:health": [333, 241],
+  "method:ml": [300, 202],
+  "method:sensing": [302, 91],
+  "method:rpi": [334, 50],
+  "pub:ajse-2026-frl": [521, 469],
+  "pub:ieee-ic3-2025-soc": [485, 422],
+  "pub:ieee-icefeet-2024-pcc": [357, 331],
+  "pub:ijr-2020-irrigation": [300, 16],
+  "pub:jes-2019-theft": [152, 172],
+  "pub:springer-icdsa-2026-rocasin": [284, 271],
+  "pub:surrogate-rl-g2v-v2g-2026": [224, 380],
+  "pub:wiley-ente-2026-review": [561, 269],
+  "pub:wiley-est-2026-ddpg": [270, 456],
+  "patent:patent-digital-twin-2022": [446, 127],
+  "patent:patent-pv-hess-2026": [150, 302],
+};
+const PLACES_NARROW: Record<string, [number, number]> = {
+  "thread:hess": [138, 120],
+  "thread:twin": [113, 265],
+  "thread:iot": [200, 422],
+  "method:hil": [167, 19],
+  "method:rl": [57, 102],
+  "method:ml": [117, 359],
+  "method:sensing": [260, 360],
+};
 
-type Seg = { ax: number; ay: number; bx: number; by: number; ends: [string, string] };
-type Pt = { id: string; x: number; y: number };
+/** Clear space the layout keeps between two labels, and between a label and another dot (frame units). */
+export const LABEL_GAP = 11;
+export const DOT_GAP = 9;
+
+const overlaps = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+const round1 = (v: number) => Math.round(v * 10) / 10;
+
+type Pt = { x: number; y: number };
 
 /** A gentle curve: the control point sits beside the middle of the segment, like a routed wire. */
 function bendOf(a: Pt, b: Pt): [number, number] {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const len = Math.hypot(dx, dy) || 1;
-  const bend = Math.min(26, len * 0.12);
+  const bend = Math.min(18, len * 0.09);
   return [(a.x + b.x) / 2 - (dy / len) * bend, (a.y + b.y) / 2 + (dx / len) * bend];
 }
 
-/** Each wire as a short polyline, so labels can be kept off it. */
-function wireSegments(nodes: Pt[], edges: WorkEdge[]): Seg[] {
-  const at = new Map(nodes.map((n) => [n.id, n]));
-  const out: Seg[] = [];
-  for (const e of edges) {
-    const a = at.get(e.source) as Pt;
-    const b = at.get(e.target) as Pt;
-    const [cx, cy] = bendOf(a, b);
-    let px = a.x;
-    let py = a.y;
-    for (let i = 1; i <= 8; i++) {
-      const t = i / 8;
-      const u = 1 - t;
-      const x = u * u * a.x + 2 * u * t * cx + t * t * b.x;
-      const y = u * u * a.y + 2 * u * t * cy + t * t * b.y;
-      out.push({ ax: px, ay: py, bx: x, by: y, ends: [e.source, e.target] });
-      px = x;
-      py = y;
-    }
-  }
-  return out;
-}
-
-/** Whether a segment passes through a box (Liang–Barsky clipping). */
-export function segmentHitsBox(s: { ax: number; ay: number; bx: number; by: number }, b: Box) {
-  let t0 = 0;
-  let t1 = 1;
-  const dx = s.bx - s.ax;
-  const dy = s.by - s.ay;
-  for (const [p, q] of [
-    [-dx, s.ax - b.x0],
-    [dx, b.x1 - s.ax],
-    [-dy, s.ay - b.y0],
-    [dy, b.y1 - s.ay],
-  ]) {
-    if (p === 0) {
-      if (q < 0) return false;
-    } else {
-      const r = q / p;
-      if (p < 0) t0 = Math.max(t0, r);
-      else t1 = Math.min(t1, r);
-      if (t0 > t1) return false;
-    }
-  }
-  return true;
-}
-
-type Bare = Omit<PlacedNode, "lx" | "ly" | "anchor" | "labelBox" | "lines" | "leader">;
+type Bare = Omit<PlacedNode, "lx" | "ly" | "anchor" | "labelBox" | "lines">;
 
 /**
- * Greedy label placement. Every label counts, including the ones that only show on hover, because
- * pointing at a thread shows its papers' labels together. Candidates run right, left, below, above,
- * then the diagonals, first beside the dot and then further out with a short leader line.
+ * Label placement. Every label shows at rest, so each one is kept clear of the other labels, of every
+ * other dot and, where it can, of the wires. Candidates sit right, left, below and above the dot, close
+ * first; the first that scores best wins. Threads go first, then methods, patents and papers.
  */
-function placeLabels(
-  nodes: Bare[],
-  width: number,
-  height: number,
-  look: Look,
-  wires: Seg[],
-): PlacedNode[] {
+function placeLabels(nodes: Bare[], width: number, height: number, look: Look, wires: Pt[][]) {
   const order: NodeKind[] = ["thread", "method", "patent", "paper"];
-  const sorted = [...nodes].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
-  const nodeBoxes = nodes.map((n) => ({
-    id: n.id,
-    x0: n.x - n.r - (n.kind === "thread" ? 9 : 3),
-    y0: n.y - n.r - (n.kind === "thread" ? 9 : 3),
-    x1: n.x + n.r + (n.kind === "thread" ? 9 : 3),
-    y1: n.y + n.r + (n.kind === "thread" ? 9 : 3),
-  }));
+  const sorted = [...nodes].sort(
+    (a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || (a.id < b.id ? -1 : 1),
+  );
+  const reach = (n: Bare) => n.r + (n.kind === "thread" ? THREAD_HALO : 0);
   const taken: Box[] = [];
   const out = new Map<string, PlacedNode>();
-  const inFrame = (b: Box) => b.x0 >= 0 && b.x1 <= width && b.y0 >= 0 && b.y1 <= height;
-  // Two labels keep clear air between them, more above and below than sideways, so neighbours
-  // never read as one two-line caption.
-  const GAP_X = 6;
-  const GAP_Y = 9;
-  const near = (a: Box, b: Box) =>
-    a.x0 < b.x1 + GAP_X && b.x0 < a.x1 + GAP_X && a.y0 < b.y1 + GAP_Y && b.y0 < a.y1 + GAP_Y;
-  const gapTo = (b: Box, x: number, y: number) =>
-    Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.y0 - y, 0, y - b.y1));
-  const score = (n: Bare, b: Box, far: number) => {
-    const shown = n.kind !== "paper";
-    // A wire through a label hurts most on labels that show at rest (hover labels only matter lit).
-    const wireHits = wires.reduce(
-      (sum, w) =>
-        segmentHitsBox(w, b) ? sum + (w.ends.includes(n.id) ? 1 : 4) * (shown ? 1 : 0.25) : sum,
-      0,
-    );
-    // The label should be nearest to its own node.
-    const own = gapTo(b, n.x, n.y);
-    const mixedUp = nodes.some((o) => o.id !== n.id && gapTo(b, o.x, o.y) < own + 4) ? 60 : 0;
-    return (
-      (inFrame(b) ? 0 : 1000) +
-      taken.filter((t) => near(t, b)).length * 200 +
-      nodeBoxes.filter((nb) => nb.id !== n.id && overlaps(nb, b)).length * 200 +
-      wireHits +
-      mixedUp +
-      far * 0.2
-    );
+  const wireHits = (b: Box) => {
+    let hits = 0;
+    for (const w of wires)
+      if (w.some((q) => q.x > b.x0 - 2 && q.x < b.x1 + 2 && q.y > b.y0 - 2 && q.y < b.y1 + 2))
+        hits++;
+    return hits;
   };
-
   for (const n of sorted) {
     const display = n.kind === "thread";
     const size = display ? look.threadSize : look.textSize;
@@ -594,167 +540,147 @@ function placeLabels(
     const lineH = size * 1.15;
     const w = Math.max(...lines.map((l) => textWidth(l, size, display))) + 4;
     const h = lines.length * lineH;
-    type Cand = { lx: number; ly: number; anchor: PlacedNode["anchor"]; box: Box; far: number };
+    type Cand = {
+      box: Box;
+      lx: number;
+      anchor: PlacedNode["anchor"];
+      dist: number;
+      pref: number;
+    };
     const cands: Cand[] = [];
-    for (const far of [0, 14, 30, 48]) {
-      const g = 7 + far + (look.maxWidth ? 5 : 0);
-      const rr = n.r + g;
-      const d = rr * 0.72;
-      const at = (x0: number, y0: number, anchor: PlacedNode["anchor"]): Cand => ({
+    for (const dist of [5, 9, 14]) {
+      const g = reach(n) + dist;
+      const at = (x0: number, y0: number, anchor: PlacedNode["anchor"], pref: number): Cand => ({
         box: { x0, y0, x1: x0 + w, y1: y0 + h },
         lx: anchor === "start" ? x0 : anchor === "end" ? x0 + w : x0 + w / 2,
-        ly: y0 + size * 0.8,
         anchor,
-        far,
+        dist,
+        pref,
       });
       cands.push(
-        at(n.x + rr, n.y - h / 2, "start"),
-        at(n.x - rr - w, n.y - h / 2, "end"),
-        at(n.x - w / 2, n.y + rr, "middle"),
-        at(n.x - w / 2, n.y - rr - h, "middle"),
-        at(n.x + d, n.y + d, "start"),
-        at(n.x - d - w, n.y + d, "end"),
-        at(n.x + d, n.y - d - h, "start"),
-        at(n.x - d - w, n.y - d - h, "end"),
+        at(n.x + g, n.y - h / 2, "start", 0),
+        at(n.x - g - w, n.y - h / 2, "end", 0.4),
+        at(n.x - w / 2, n.y + g, "middle", 0.8),
+        at(n.x - w / 2, n.y - g - h, "middle", 1.2),
       );
     }
+    const score = (c: Cand) => {
+      const b = c.box;
+      let s = c.dist * 0.4 + c.pref;
+      if (b.x0 < 0 || b.y0 < 0 || b.x1 > width || b.y1 > height) s += 1000;
+      for (const t of taken) {
+        const gap = Math.max(t.x0 - b.x1, b.x0 - t.x1, t.y0 - b.y1, b.y0 - t.y1);
+        const near = overlaps(b, {
+          x0: t.x0 - LABEL_GAP,
+          y0: t.y0 - LABEL_GAP,
+          x1: t.x1 + LABEL_GAP,
+          y1: t.y1 + LABEL_GAP,
+        });
+        if (near) s += 200 + (LABEL_GAP - gap) * 4;
+      }
+      const own = gapToDisc(b, n.x, n.y, reach(n));
+      for (const o of nodes) {
+        if (o.id === n.id) continue;
+        const gap = gapToDisc(b, o.x, o.y, reach(o));
+        if (gap < DOT_GAP) s += 200 + (DOT_GAP - gap) * 4;
+        // the label should sit nearest to its own dot
+        if (gap < own + 3) s += 60;
+      }
+      return s + wireHits(b) * 40;
+    };
     let pick = cands[0];
     let best = Number.POSITIVE_INFINITY;
     for (const c of cands) {
-      const sc = score(n, c.box, c.far);
+      const sc = score(c);
       if (sc < best) {
         best = sc;
         pick = c;
       }
     }
     taken.push(pick.box);
-    let leader: PlacedNode["leader"];
-    if (pick.far > 0) {
-      const tx = Math.min(pick.box.x1, Math.max(pick.box.x0, n.x));
-      const ty = Math.min(pick.box.y1, Math.max(pick.box.y0, n.y));
-      const len = Math.hypot(tx - n.x, ty - n.y) || 1;
-      const ux = (tx - n.x) / len;
-      const uy = (ty - n.y) / len;
-      const gapEnd = 2;
-      leader = {
-        x1: Math.round((n.x + ux * (n.r + 2)) * 10) / 10,
-        y1: Math.round((n.y + uy * (n.r + 2)) * 10) / 10,
-        x2: Math.round((tx - ux * gapEnd) * 10) / 10,
-        y2: Math.round((ty - uy * gapEnd) * 10) / 10,
-      };
-    }
     out.set(n.id, {
       ...n,
-      lx: Math.round(pick.lx * 10) / 10,
-      ly: Math.round(pick.ly * 10) / 10,
+      lx: round1(pick.lx),
+      ly: round1(pick.box.y0 + size * 0.8),
       anchor: pick.anchor,
       lines,
       labelBox: pick.box,
-      ...(leader ? { leader } : {}),
     });
   }
   return nodes.map((n) => out.get(n.id) as PlacedNode);
 }
 
-/** Turn of the starting circle for unanchored nodes, chosen so that no labels collide (tests check). */
-const START_TURN = 0.35;
-const START_TURN_NARROW = 0.35;
+/** Distance from a box to the edge of a disc (negative when they overlap). */
+function gapToDisc(b: Box, x: number, y: number, r: number): number {
+  const dx = Math.max(b.x0 - x, x - b.x1, 0);
+  const dy = Math.max(b.y0 - y, y - b.y1, 0);
+  return dx === 0 && dy === 0 ? -r : Math.hypot(dx, dy) - r;
+}
 
 export function layoutWorkGraph(
   graph: { nodes: WorkNode[]; edges: WorkEdge[] },
   width: number,
   height: number,
-  opts: { narrow?: boolean; turn?: number; anchors?: Record<string, [number, number]> } = {},
+  opts: { narrow?: boolean; places?: Record<string, [number, number]> } = {},
 ): { nodes: PlacedNode[]; edges: PlacedEdge[] } {
-  type SimNode = WorkNode & { r: number } & SimulationNodeDatum;
   const narrow = opts.narrow === true;
   const look = narrow ? LOOK_NARROW : LOOK_WIDE;
-  const anchors = opts.anchors ?? (narrow ? ANCHOR_NARROW : ANCHOR);
-  const pad = 12;
-  const nodes: SimNode[] = graph.nodes.map((n, i) => {
-    const anchor = anchors[n.id];
-    const angle =
-      (i / graph.nodes.length + (opts.turn ?? (narrow ? START_TURN_NARROW : START_TURN))) *
-      Math.PI *
-      2;
-    return {
-      ...n,
-      r: (narrow && RADIUS_NARROW[n.kind]) || RADIUS[n.kind],
-      x: anchor ? anchor[0] * width : width / 2 + Math.cos(angle) * width * 0.3,
-      y: anchor ? anchor[1] * height : height / 2 + Math.sin(angle) * height * 0.3,
-      ...(anchor ? { fx: anchor[0] * width, fy: anchor[1] * height } : {}),
+  const places = opts.places ?? (narrow ? PLACES_NARROW : PLACES_WIDE);
+  const radius = (n: WorkNode) => (narrow && RADIUS_NARROW[n.kind]) || RADIUS[n.kind];
+  const at = new Map<string, Pt>();
+  for (const n of graph.nodes) {
+    const p = places[n.id];
+    if (p) at.set(n.id, { x: p[0], y: p[1] });
+  }
+  // New content has no place yet: put it on the nearest free spot beside its first placed neighbour.
+  const neighbours = (id: string) =>
+    graph.edges.flatMap((e) => (e.source === id ? [e.target] : e.target === id ? [e.source] : []));
+  for (const n of graph.nodes) {
+    if (at.has(n.id)) continue;
+    const base = at.get(neighbours(n.id).find((m) => at.has(m)) ?? "") ?? {
+      x: width / 2,
+      y: height / 2,
     };
-  });
-  const links: SimulationLinkDatum<SimNode>[] = graph.edges.map((e) => ({
-    source: e.source,
-    target: e.target,
-  }));
-
-  let seed = 7;
-  const lcg = () => {
-    seed = (1664525 * seed + 1013904223) % 4294967296;
-    return seed / 4294967296;
-  };
-  const keepInside = () => {
-    for (const n of nodes) {
-      n.x = Math.min(width - n.r - pad, Math.max(n.r + pad, n.x ?? 0));
-      n.y = Math.min(height - n.r - pad, Math.max(n.r + pad, n.y ?? 0));
+    let spot = base;
+    for (let k = 0; k < 96; k++) {
+      const rad = 70 + Math.floor(k / 12) * 24;
+      const cand = {
+        x: Math.min(width - 30, Math.max(30, base.x + Math.cos(k * 2.4) * rad)),
+        y: Math.min(height - 30, Math.max(30, base.y + Math.sin(k * 2.4) * rad)),
+      };
+      spot = cand;
+      let clear = true;
+      for (const [id, q] of at) {
+        const o = graph.nodes.find((m) => m.id === id) as WorkNode;
+        if (Math.hypot(q.x - cand.x, q.y - cand.y) < radius(o) + radius(n) + 50) clear = false;
+      }
+      if (clear) break;
     }
-  };
-
-  const sim = forceSimulation<SimNode>(nodes)
-    .randomSource(lcg)
-    .force(
-      "link",
-      forceLink<SimNode, SimulationLinkDatum<SimNode>>(links)
-        .id((d) => d.id)
-        .distance((l) => {
-          const s = l.source as SimNode;
-          const t = l.target as SimNode;
-          if (narrow) return 96 + s.r + t.r;
-          return s.kind === "thread" && t.kind === "thread" ? 230 : 100 + s.r + t.r;
-        })
-        .strength(0.55),
-    )
-    .force(
-      "charge",
-      forceManyBody<SimNode>().strength((d) => (d.kind === "thread" ? -520 : narrow ? -300 : -300)),
-    )
-    .force(
-      "collide",
-      forceCollide<SimNode>((d) => d.r + (d.kind === "paper" ? 14 : narrow ? 30 : 30)).iterations(
-        3,
-      ),
-    )
-    .force("x", forceX<SimNode>(width / 2).strength(0.03))
-    .force("y", forceY<SimNode>(height / 2).strength(0.05))
-    .stop();
-  for (let i = 0; i < 400; i++) {
-    sim.tick();
-    keepInside();
+    at.set(n.id, spot);
   }
 
-  const round = (v: number) => Math.round(v * 10) / 10;
   const rings = signalRings(graph);
-  const bare: Bare[] = nodes.map((n) => ({
-    ring: rings.get(n.id) as number,
-    id: n.id,
-    kind: n.kind,
-    label: n.label,
-    name: n.name,
-    href: n.href,
-    r: n.r,
-    x: round(n.x ?? 0),
-    y: round(n.y ?? 0),
-  }));
-  const placed = placeLabels(bare, width, height, look, wireSegments(bare, graph.edges));
-  const at = new Map(placed.map((n) => [n.id, n]));
+  const bare: Bare[] = graph.nodes.map((n) => {
+    const p = at.get(n.id) as Pt;
+    return {
+      ring: rings.get(n.id) as number,
+      id: n.id,
+      kind: n.kind,
+      label: n.label,
+      name: n.name,
+      href: n.href,
+      r: radius(n),
+      x: round1(p.x),
+      y: round1(p.y),
+    };
+  });
+  const byId = new Map(bare.map((n) => [n.id, n]));
   const edges: PlacedEdge[] = graph.edges.map((e) => {
-    const a = at.get(e.source) as PlacedNode;
-    const b = at.get(e.target) as PlacedNode;
+    const a = byId.get(e.source) as Bare;
+    const b = byId.get(e.target) as Bare;
     const [bx, by] = bendOf(a, b);
-    const cx = round(bx);
-    const cy = round(by);
+    const cx = round1(bx);
+    const cy = round1(by);
     // The wire is drawn from the end nearer a thread; the curve is the same either way round.
     const flip = b.ring < a.ring;
     const [p, q] = flip ? [b, a] : [a, b];
@@ -766,5 +692,12 @@ export function layoutWorkGraph(
       to: q.ring,
     };
   });
+  const placed = placeLabels(
+    bare,
+    width,
+    height,
+    look,
+    edges.map((e) => wirePoints(e.d, 32)),
+  );
   return { nodes: placed, edges };
 }

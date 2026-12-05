@@ -67,9 +67,14 @@ describe("thesis and patent JSON-LD", () => {
   });
 });
 
-describe("public/_headers", () => {
-  const text = readFileSync("public/_headers", "utf8");
-  const csp = /Content-Security-Policy:\s*(.*)/.exec(text)?.[1] ?? "";
+describe("vercel.json security headers", () => {
+  // Astro's meta CSP carries script-src and style-src (with hashes); this header adds what a meta tag cannot.
+  const rules: { source: string; headers: { key: string; value: string }[] }[] = JSON.parse(
+    readFileSync("vercel.json", "utf8"),
+  ).headers;
+  const all = rules.find((r) => r.source === "/(.*)")?.headers ?? [];
+  const get = (key: string) => all.find((h) => h.key === key)?.value ?? "";
+  const csp = get("Content-Security-Policy");
   it("has a strict CSP without unsafe-inline", () => {
     expect(csp).not.toContain("unsafe-inline");
     for (const d of [
@@ -83,15 +88,11 @@ describe("public/_headers", () => {
     }
   });
   it("sets the other security headers", () => {
-    for (const h of [
-      "X-Content-Type-Options: nosniff",
-      "Cross-Origin-Resource-Policy: same-origin",
-      "Cross-Origin-Opener-Policy: same-origin",
-      "Strict-Transport-Security:",
-      "Referrer-Policy:",
-      "Permissions-Policy:",
-    ]) {
-      expect(text).toContain(h);
-    }
+    expect(get("X-Content-Type-Options")).toBe("nosniff");
+    expect(get("Cross-Origin-Resource-Policy")).toBe("same-origin");
+    expect(get("Cross-Origin-Opener-Policy")).toBe("same-origin");
+    expect(get("Strict-Transport-Security")).toContain("max-age=");
+    expect(get("Referrer-Policy")).not.toBe("");
+    expect(get("Permissions-Policy")).not.toBe("");
   });
 });

@@ -89,7 +89,7 @@ export function efficiencyChart(narrow = false): string {
           Plot.ruleX([0]),
         ],
       }),
-    ),
+    ).replace(/class="(plot-[^"]*)"/, 'class="readout $1"'),
     ["grow-x", "lbl"],
   );
 }

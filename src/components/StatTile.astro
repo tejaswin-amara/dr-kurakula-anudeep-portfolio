@@ -1,5 +1,7 @@
 ---
 // A probe readout: one measured value taken off the trace. Rendered as a list item.
+// The value is always in the DOM as `.sv-final`. `.sv-live` is an empty aria-hidden copy that motion.ts
+// writes while the number counts up; it sits over the real value, so the box never changes size.
 interface Props {
   value: string;
   label: string;
@@ -9,7 +11,7 @@ const { value, label, detail } = Astro.props;
 ---
 
 <li class="stat">
-  <div class="stat-value">{value}</div>
+  <div class="stat-value"><span class="sv-final">{value}</span><span class="sv-live" aria-hidden="true"></span></div>
   <div class="stat-label">{label}</div>
   {detail && <div class="meta">{detail}</div>}
 </li>

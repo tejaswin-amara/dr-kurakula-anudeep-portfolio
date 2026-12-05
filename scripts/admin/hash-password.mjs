@@ -2,7 +2,7 @@
 // secret. Usage: npm run admin:hash. The password is typed hidden and is never printed or stored.
 import { randomBytes } from "node:crypto";
 import { createInterface } from "node:readline";
-import { hashPassword } from "../../worker/auth.mjs";
+import { hashPassword } from "../../server/admin/auth.ts";
 
 const rl = createInterface({
   input: process.stdin,
@@ -26,11 +26,12 @@ if (password.length < 14) {
   console.error("Too short. Use at least 14 characters, for example four random words.");
   process.exit(1);
 }
-console.log("\nRun these two commands and paste each value when asked:\n");
-console.log("npx wrangler secret put ADMIN_PASSWORD_HASH");
-console.log(`  ${await hashPassword(password)}\n`);
-console.log("npx wrangler secret put SESSION_SECRET");
-console.log(`  ${randomBytes(32).toString("base64url")}\n`);
 console.log(
-  "Then create a GitHub token (docs/ADMIN.md) and run: npx wrangler secret put GITHUB_TOKEN",
+  "\nIn the Vercel dashboard (Project > Settings > Environment Variables), add these two",
 );
+console.log("variables for the Production environment only, and mark both Sensitive:\n");
+console.log("ADMIN_PASSWORD_HASH");
+console.log(`  ${await hashPassword(password)}\n`);
+console.log("SESSION_SECRET");
+console.log(`  ${randomBytes(32).toString("base64url")}\n`);
+console.log("Then add GITHUB_TOKEN, GITHUB_REPO and GITHUB_BRANCH as described in docs/ADMIN.md.");

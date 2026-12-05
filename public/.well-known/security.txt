@@ -1,4 +1,4 @@
 Contact: mailto:kurakulaanudeep@gmail.com
 Expires: 2027-12-03T00:00:00.000Z
 Preferred-Languages: en
-Canonical: https://dr-kurakula-anudeep.tejaswinamara.workers.dev/.well-known/security.txt
+Canonical: https://dr-kurakula-anudeep.vercel.app/.well-known/security.txt

@@ -232,11 +232,12 @@ test("work map: one tab stop, arrow keys move, Escape clears, pointer leave rest
     .locator("a.wm-node")
     .evaluateAll((els) => els.filter((e) => (e as unknown as SVGAElement).tabIndex === 0).length);
   expect(stops).toBe(1);
-  const hess = wide.locator('.wm-node[data-id="thread:hess"]');
-  await hess.focus();
+  // start from the middle thread: the map's right-hand thread has no node further right to move to
+  const twin = wide.locator('.wm-node[data-id="thread:twin"]');
+  await twin.focus();
   await page.keyboard.press("ArrowRight");
   const moved = await page.evaluate(() => (document.activeElement as HTMLElement).dataset.id);
-  expect(moved).not.toBe("thread:hess");
+  expect(moved).not.toBe("thread:twin");
   await expect(wide).toHaveAttribute("data-focus", moved as string);
   await page.keyboard.press("Escape");
   await expect(wide).not.toHaveAttribute("data-focus", /.+/);
@@ -372,7 +373,7 @@ test("motion stops when reduced motion is requested", async ({ page }) => {
   expect(pulse).toBe("none");
   const edge = await page.$eval(".wm-edge", (e) => getComputedStyle(e).strokeDashoffset);
   expect(Number.parseFloat(edge)).toBe(0);
-  // nothing new moves either: ring flash, node switch-on, thread glow, circuit sweep and figures, contact ping
+  // nothing new moves either: node switch-on, thread glow, circuit sweep and figures, contact ping
   const names = await page.evaluate(() => {
     const name = (sel: string, pseudo?: string) => {
       const el = document.querySelector(sel);
@@ -381,7 +382,6 @@ test("motion stops when reduced motion is requested", async ({ page }) => {
     return [
       name(".wm-node"),
       name(".wm-dot"),
-      name(".wm-flash"),
       name(".k-thread .wm-halo"),
       name(".circuit-item", "::before"),
       name(".circuit-item .symbol .plate"),
@@ -390,6 +390,12 @@ test("motion stops when reduced motion is requested", async ({ page }) => {
     ];
   });
   expect(names).toEqual(names.map(() => "none"));
+  // and the entrance (Web Animations) does not even start
+  expect(
+    await page.evaluate(
+      () => document.querySelector(".workmap")?.getAnimations({ subtree: true }).length,
+    ),
+  ).toBe(0);
 });
 
 test("work map: nodes switch on in rings from the threads", async ({ page }) => {

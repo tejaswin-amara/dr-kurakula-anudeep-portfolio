@@ -1,5 +1,6 @@
 // Which repository paths the admin may touch. Everything not matched here is off-limits, which keeps
-// the Worker, CI, deploy config, dependencies and tests out of reach of anyone who has the password.
+// the server code (api/, server/), CI, vercel.json, dependencies and tests out of reach of anyone who has
+// the password.
 import { fileNames } from "./validate.mjs";
 
 export const MAX_TEXT = 400 * 1024;
@@ -19,8 +20,8 @@ const SOURCE_FILE = new Set(["src/lib/site.ts", "public/robots.txt"]);
 const IMAGE = /^public\/img\/[\w-]+\.(png|jpg|webp)$/;
 
 // The hosted /admin edits content only. Templates and src/lib/site.ts run as code when the site is built,
-// so editing them from a password-protected Worker would let that password reach the build, the Worker and
-// the deploy. They stay editable in the local dashboard (npm run admin), where the owner reviews the diff.
+// so editing them from a password-protected function would let that password reach the build, the
+// functions and the deploy. They stay editable in the local dashboard (npm run admin), where the owner reviews the diff.
 const HOSTED_SOURCE = /^src\/styles\/.+\.css$/;
 
 /**

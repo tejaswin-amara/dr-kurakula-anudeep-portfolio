@@ -33,7 +33,7 @@
     --chart-2: var(--amber-trace);
     --chart-3: #8a948f;
 
-    --font-display: "Fraunces Variable", "Iowan Old Style", Georgia, serif;
+    --font-display: "Fraunces Variable", "Fraunces Fallback", "Iowan Old Style", Georgia, serif;
     --font-text: "Geist Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
     --font-mono: ui-monospace, Menlo, Consolas, monospace;
     /* kept for components written against the old names */
@@ -64,18 +64,28 @@
     --s7: 6rem;
     --s8: 8rem;
     --head-gap: var(--s3); /* heading to body, everywhere */
+    --section-y: var(
+      --s6
+    ); /* one vertical rhythm: .node, .chapter and .contact-band (48px on phones) */
+    --head-y-start: var(--s6); /* page heads: fixed padding, whatever the content */
+    --head-y-end: var(--s5);
+    --h3-thread: var(--step-2); /* thread titles on /research and the home circuit */
 
     --wrap: 75rem;
     --gutter: clamp(1.25rem, 4vw, 3rem);
     --trace-x: 1.5rem; /* where the signal trace runs inside .traced */
-    --trace-pad: 4.5rem;
+    --trace-pad: 3.5rem; /* the shared text edge sits this far inside the wrap */
     --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
     --header-h: 4rem;
     --focus: #0f7c8c; /* 4.6:1 on paper; the lighter trace colour was 2.3:1 */
+    --trace-head: #0a5560; /* bright head of the scroll trace */
     --measure: 64ch; /* about 70 characters of running text */
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
+  /* Dark palette. It applies when the system asks for dark and the visitor has not chosen light, and
+     whenever the theme toggle has set data-theme="dark" on <html>. Screen only: print is always light.
+     The two blocks must stay identical; tests/contrast.test.ts fails when they drift. */
+  @media screen and (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
       --paper: #0e1617;
       --paper-2: #142022;
       --surface: #121c1e;
@@ -93,12 +103,44 @@
       --scope-2: #0f363e;
       --chart-3: #7c8783;
       --focus: #5ed0e0; /* 9:1 on dark paper */
+      --trace-head: #d4f8fd;
     }
+  }
+  @media screen {
+    :root[data-theme="dark"] {
+      --paper: #0e1617;
+      --paper-2: #142022;
+      --surface: #121c1e;
+      --ink: #e8efee;
+      --graphite: #9aa9a8;
+      --rule: #25363a;
+      --rule-strong: #34494d;
+      --control-border: #6a8287;
+      --signal: #5ed0e0;
+      --signal-trace: #5ed0e0;
+      --amber: #f2b544;
+      --amber-trace: #f2b544;
+      --on-signal: #0b2a30;
+      --scope: #0b2a30;
+      --scope-2: #0f363e;
+      --chart-3: #7c8783;
+      --focus: #5ed0e0; /* 9:1 on dark paper */
+      --trace-head: #d4f8fd;
+    }
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
   }
   @media (max-width: 40rem) {
     :root {
-      --trace-x: 0.6rem;
-      --trace-pad: 2.25rem;
+      --trace-x: 0.4rem;
+      --trace-pad: 1.5rem;
+      --section-y: var(--s5);
+      --head-y-start: var(--s5);
+      --head-y-end: var(--s4);
     }
   }
 }
@@ -152,6 +194,8 @@
     letter-spacing: -0.02em;
     margin: 0 0 var(--s2);
     text-wrap: balance;
+    /* A long hyphenated or unbroken word may wrap anywhere rather than push the page sideways. */
+    overflow-wrap: anywhere;
     font-variation-settings: "SOFT" 50;
   }
   h1 {
@@ -214,6 +258,9 @@
     cursor: pointer;
     color: var(--signal);
     font-size: 0.95rem;
+    min-height: 44px;
+    padding-block: 0.65rem;
+    box-sizing: border-box;
   }
   [id] {
     scroll-margin-top: calc(var(--header-h) + 1rem);
@@ -245,7 +292,9 @@
   .page {
     padding-block: var(--s6) var(--s7);
   }
-  .measure {
+  .measure,
+  .cv-entry,
+  .pub-card {
     max-width: var(--measure);
   }
   .page p:not(.lead, .meta, .kicker),
@@ -253,6 +302,17 @@
   .chapter p,
   .chapter li {
     max-width: var(--measure);
+  }
+  /* One text edge: page heads, the hero, trace content, the contact page, case studies and the footer
+     all start where the trace content starts (the wire and its marks hang in the margin to the left). */
+  :is(.page-head, .contact-band) > .wrap,
+  .study,
+  .footer-grid {
+    padding-left: calc(var(--gutter) + var(--trace-pad));
+  }
+  .page > .two-col,
+  .hero-text {
+    padding-left: var(--trace-pad);
   }
   /* The trace reaches the footer's ground symbol on pages that end on a traced list */
   .page > .traced:last-child {
@@ -287,7 +347,7 @@
   /* A section that sits on the trace: its node marks the junction */
   .node {
     position: relative;
-    padding-block: var(--s6);
+    padding-block: var(--section-y);
     border-top: 1px solid var(--rule);
   }
   .node:first-child {
@@ -296,7 +356,7 @@
   .node > .node-mark {
     position: absolute;
     left: calc(var(--trace-x) - var(--trace-pad) - 7px + 1px);
-    top: calc(var(--s6) + 0.55em);
+    top: calc(var(--section-y) + 0.55em);
     width: 14px;
     height: 14px;
     border-radius: 50%;
@@ -471,10 +531,9 @@
   }
   .btn-primary:hover {
     border-color: var(--signal);
-    filter: brightness(1.08);
   }
   .btn-small {
-    min-height: 36px;
+    min-height: 44px;
     padding: 0.3rem 0.8rem;
     font-size: 0.875rem;
   }
@@ -643,12 +702,13 @@
     max-width: none;
   }
   .circuit-item {
+    --row-y: var(--s4);
     position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(19rem, 24rem);
     gap: var(--s4) var(--s6);
-    align-items: center;
-    padding-block: var(--s5);
+    align-items: start;
+    padding-block: var(--row-y);
     border-top: 1px solid var(--rule);
   }
   .circuit-item:last-child {
@@ -661,14 +721,14 @@
   .circuit-item > .symbol {
     position: absolute;
     left: calc(var(--trace-x) - var(--trace-pad) - 21px + 1px);
-    top: calc(var(--s5) - 2px);
+    top: calc(var(--row-y) - 2px);
     width: 44px;
     height: 44px;
     background: var(--paper);
     padding: 2px;
   }
   .circuit-item :is(h2, h3) {
-    font-size: var(--step-2);
+    font-size: var(--h3-thread);
     line-height: 1.2;
     margin-bottom: 0.6rem;
   }
@@ -747,7 +807,9 @@
   .ref-copy {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     min-height: 44px;
+    min-width: 44px;
     padding: 0;
     border: 0;
     background: none;
@@ -859,11 +921,6 @@
   .table-wrap {
     overflow-x: auto;
   }
-  /* an interactive chart (bklit-ui island) replaces the static SVG once it has loaded */
-  .figure:has([data-live]) > .chart-group,
-  .figure:has([data-live]) > .legend {
-    display: none;
-  }
   .equation {
     display: flex;
     align-items: center;
@@ -877,6 +934,17 @@
   .eq-body {
     min-width: 0;
     overflow-x: auto;
+    /* scroll cue: a soft shadow on the edge that has more to read (hides itself at the ends) */
+    --eq-shade: color-mix(in srgb, var(--ink) 22%, transparent);
+    background:
+      linear-gradient(to right, var(--paper-2) 30%, transparent) left center / 2rem 100% no-repeat
+      local,
+      linear-gradient(to left, var(--paper-2) 30%, transparent) right center / 2rem 100% no-repeat
+      local,
+      linear-gradient(to right, var(--eq-shade), transparent) left center / 0.9rem 100% no-repeat
+      scroll,
+      linear-gradient(to left, var(--eq-shade), transparent) right center / 0.9rem 100% no-repeat
+      scroll;
   }
   .equation math {
     font-size: 1.2rem;
@@ -893,7 +961,7 @@
 
   /* Contact band */
   .contact-band {
-    padding-block: var(--s7);
+    padding-block: var(--section-y);
   }
   .contact-band h2 {
     max-width: 40rem;
@@ -931,7 +999,7 @@
   .contact-email {
     display: inline-block;
     font-family: var(--font-display);
-    font-size: var(--step-3);
+    font-size: clamp(1.1rem, 5.2vw, var(--step-3)); /* the address stays on one line on phones */
     font-weight: 500;
     letter-spacing: -0.02em;
     margin: var(--s3) 0;
@@ -964,16 +1032,18 @@
     height: var(--s5);
     background: var(--signal-trace);
   }
+  /* the text starts on the shared edge; the ground symbol hangs in the margin, centred on the trace */
   .footer-id {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.75rem;
-    margin: 0 0 0 calc(var(--trace-x) - 13px);
+    position: relative;
+    margin: 0;
   }
   .footer-id svg {
-    flex: none;
+    position: absolute;
+    left: calc(var(--trace-x) - var(--trace-pad) - 13px);
+    top: 0;
   }
   .footer-id span {
+    display: block;
     padding-top: 0.2rem;
   }
   .footer-id strong {
@@ -1097,7 +1167,7 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
     gap: var(--s3);
-    align-items: start;
+    align-items: stretch;
   }
   .cert {
     border: 1px solid var(--rule-strong);
@@ -1190,7 +1260,7 @@
 @layer pages {
   /* Home hero */
   .hero {
-    padding-block: var(--s6) var(--s7);
+    padding-block: var(--head-y-start) var(--section-y);
   }
   .hero-inner {
     display: grid;
@@ -1223,7 +1293,7 @@
 
   /* Page header on the instrument panel (interior pages) */
   .page-head {
-    padding-block: var(--s6) var(--s5);
+    padding-block: var(--head-y-start) var(--head-y-end);
   }
   .page-head h1 {
     max-width: 52rem;
@@ -1250,17 +1320,15 @@
     height: auto;
   }
   .case-head h1 {
-    font-size: var(--step-3);
-    line-height: 1.12;
-    max-width: 30ch;
+    font-size: var(--step-4);
+    line-height: 1.05;
+    max-width: 18ch;
   }
-  .case-sub {
-    font-family: var(--font-display);
+  /* the lead is body text here, not display-sized: at 320px it was twelve lines */
+  .case-head .lead {
     font-size: var(--step-0);
-    line-height: 1.4;
-    color: var(--scope-muted);
+    line-height: 1.6;
     max-width: 44rem;
-    margin: 0 0 var(--s2);
   }
   /* 404: the open circuit */
   .open-circuit .oc-wire {
@@ -1292,8 +1360,8 @@
   /* Case study: chapter rail + content */
   .study {
     display: grid;
-    grid-template-columns: 14rem minmax(0, 1fr);
-    gap: var(--s6);
+    grid-template-columns: 12rem minmax(0, 1fr);
+    gap: var(--s5);
     padding-block: var(--s6) var(--s7);
   }
   .rail {
@@ -1313,7 +1381,9 @@
     border-left: 2px solid var(--rule);
   }
   .rail a {
-    display: block;
+    display: flex;
+    align-items: center;
+    min-height: 44px;
     position: relative;
     padding: 0.45rem 0;
     color: var(--graphite);
@@ -1325,7 +1395,7 @@
     content: "";
     position: absolute;
     left: calc(-1rem - 6px);
-    top: 0.8rem;
+    top: calc(50% - 5px);
     width: 10px;
     height: 10px;
     border-radius: 50%;
@@ -1352,11 +1422,11 @@
     max-width: 46rem;
   }
   .chapter {
-    padding-bottom: var(--s5);
+    padding-bottom: var(--section-y);
   }
   .chapter + .chapter {
     border-top: 1px solid var(--rule);
-    padding-top: var(--s5);
+    padding-top: var(--section-y);
   }
   .chapter h2 {
     font-size: var(--step-3);
@@ -1468,7 +1538,7 @@
   }
   .cv-entry {
     margin-bottom: 1rem;
-    max-width: 52rem;
+    max-width: var(--measure);
     overflow-wrap: anywhere;
   }
   .cv-list > .cv-entry {
@@ -1517,15 +1587,15 @@
       display: none;
     }
     .header-inner {
-      gap: var(--s2);
+      gap: var(--s1); /* room for the theme toggle after the CV button */
     }
     .site-nav a {
-      padding-inline: 0.5rem;
+      padding-inline: 0.35rem;
     }
     .site-nav a::after,
     .nav-pip {
-      left: 0.5rem;
-      right: 0.5rem;
+      left: 0.35rem;
+      right: 0.35rem;
     }
   }
   @media (max-width: 47.99rem) {
@@ -1557,6 +1627,29 @@
       margin-left: auto;
     }
   }
+  @media (max-width: 22.5rem) {
+    /* 360px and below: brand, CV and the theme toggle still share the first row down to 320px */
+    .brand {
+      gap: 0.4rem;
+      font-size: 1rem;
+    }
+    .header-inner {
+      column-gap: var(--s1);
+    }
+    .header-cv {
+      padding-inline: 0.6rem;
+    }
+    /* five nav items still share one row (smaller type, tighter padding) */
+    .site-nav a {
+      padding-inline: 0.125rem;
+      font-size: 0.75rem;
+    }
+    .site-nav a::after,
+    .nav-pip {
+      left: 0.125rem;
+      right: 0.125rem;
+    }
+  }
   @media (max-width: 40rem) {
     .site-header {
       position: static;
@@ -1576,16 +1669,10 @@
     .stat-value {
       font-size: var(--step-2);
     }
-    .node {
-      padding-block: var(--s5);
-    }
-    .node > .node-mark {
-      top: calc(var(--s5) + 0.55em);
-    }
     .circuit-item > .symbol {
-      width: 32px;
-      height: 32px;
-      left: calc(var(--trace-x) - var(--trace-pad) - 15px + 1px);
+      width: 28px;
+      height: 28px;
+      left: calc(var(--trace-x) - var(--trace-pad) - 13px + 1px);
     }
   }
 }
@@ -1596,6 +1683,31 @@
   inherits: false;
   initial-value: 100%;
 }
+/* Lenis smooth scroll (src/lib/smooth-scroll.ts adds these classes). This is lenis/dist/lenis.css, kept
+   here so it is not a separate request and a fine-pointer visitor needs no extra stylesheet. */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis:not(.lenis-autoToggle).lenis-stopped {
+  overflow: clip;
+}
+.lenis [data-lenis-prevent],
+.lenis [data-lenis-prevent-wheel],
+.lenis [data-lenis-prevent-touch],
+.lenis [data-lenis-prevent-vertical],
+.lenis [data-lenis-prevent-horizontal] {
+  overscroll-behavior: contain;
+}
+.lenis.lenis-smooth iframe {
+  pointer-events: none;
+}
+.lenis.lenis-autoToggle {
+  transition-property: overflow;
+  transition-duration: 1ms;
+  transition-behavior: allow-discrete;
+}
+
 @layer motion {
   .traced::after {
     transform: scaleY(1);
@@ -1642,41 +1754,75 @@
       animation-timing-function: var(--ease-out);
     }
 
-    /* motion: buttons and links. Hover and keyboard focus energise, a press answers the click */
-    .btn,
-    .site-nav a {
-      transition:
-        border-color 0.15s ease,
-        color 0.15s ease,
-        background-color 0.15s ease,
-        box-shadow 0.2s ease,
-        filter 0.2s ease,
-        transform 0.12s ease;
+    /* motion: buttons and links. Hover and keyboard focus energise, a press answers the click.
+       Only opacity and transform ever animate. A button carries two pseudo-elements that rest invisible:
+       ::before is a tint under the label (hover and focus fade it in) and ::after is the 3 px ring
+       around the border box (it fades in and out, instead of a box-shadow growing). Nothing here
+       transitions box-shadow, filter, colour or border-colour. */
+    .btn {
+      position: relative;
+      isolation: isolate;
     }
-    .btn:focus-visible {
-      background-color: color-mix(in srgb, var(--signal-trace) 12%, transparent);
-      box-shadow: 0 0 0 3px color-mix(in srgb, var(--signal-trace) 22%, transparent);
+    .btn::before,
+    .btn::after {
+      content: "";
+      position: absolute;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
     }
-    .btn-primary:focus-visible {
-      background-color: var(--signal);
-      filter: brightness(1.14);
-      box-shadow: 0 0 0 3px color-mix(in srgb, var(--signal-trace) 35%, transparent);
+    .btn::before {
+      z-index: -1;
+      inset: -1px;
+      border-radius: inherit;
+      background: color-mix(in srgb, var(--signal-trace) 12%, transparent);
     }
-    .scope-panel .btn-primary:focus-visible {
-      background-color: #6fd3e0;
+    .btn::after {
+      inset: -4px;
+      border: 3px solid color-mix(in srgb, var(--signal-trace) 22%, transparent);
+      border-radius: 5px;
+    }
+    .btn-primary::before {
+      background: rgb(255 255 255 / 0.14);
+    }
+    .btn-primary::after {
+      border-color: color-mix(in srgb, var(--signal-trace) 35%, transparent);
+    }
+    .btn {
+      transition: transform 0.12s ease;
+    }
+    .btn:focus-visible::before,
+    .btn:focus-visible::after {
+      opacity: 1;
     }
     .btn:active {
       transform: translateY(1px) scale(0.97);
-      box-shadow: none;
-      filter: brightness(0.96);
       transition-duration: 0.05s;
     }
-    /* the CV button in the header: a bar of trace colour rises along its foot */
-    .header-cv {
-      box-shadow: inset 0 0 0 0 var(--signal-trace);
+    .btn:active::after {
+      opacity: 0;
+      transition-duration: 0.05s;
     }
-    .header-cv:focus-visible {
-      box-shadow: inset 0 -3px 0 0 var(--signal-trace);
+    /* the CV button in the header: a bar of trace colour rises along its foot (a scaled bar, in place of
+       the tint) */
+    .header-cv::before {
+      inset: auto -1px -1px;
+      height: 3px;
+      border-radius: 0;
+      background: var(--signal-trace);
+      opacity: 1;
+      transform: scaleY(0);
+      transform-origin: bottom;
+      transition: transform 0.2s ease;
+    }
+    .header-cv:focus-visible::before {
+      transform: scaleY(1);
+    }
+    @media (forced-colors: active) {
+      .btn::before,
+      .btn::after {
+        display: none;
+      }
     }
     /* text links: the rest underline dims, a full-strength line draws in from the left on keyboard
        focus always, and on hover only for fine pointers */
@@ -1696,20 +1842,15 @@
       text-decoration-thickness: 1px;
     }
     @media (hover: hover) and (pointer: fine) {
-      .btn:hover {
-        background-color: color-mix(in srgb, var(--signal-trace) 12%, transparent);
-        box-shadow: 0 0 0 3px color-mix(in srgb, var(--signal-trace) 22%, transparent);
+      .btn:hover::before,
+      .btn:hover::after {
+        opacity: 1;
       }
-      .btn-primary:hover {
-        background-color: var(--signal);
-        filter: brightness(1.14);
-        box-shadow: 0 0 0 3px color-mix(in srgb, var(--signal-trace) 35%, transparent);
+      .btn:active:hover::after {
+        opacity: 0;
       }
-      .scope-panel .btn-primary:hover {
-        background-color: #6fd3e0;
-      }
-      .header-cv:hover {
-        box-shadow: inset 0 -3px 0 0 var(--signal-trace);
+      .header-cv:hover::before {
+        transform: scaleY(1);
       }
       :is(main, .site-footer) a:not([class]):hover,
       .footer-links a:hover,
@@ -1801,37 +1942,10 @@
       animation: mv-fade 0.2s var(--ease-out) 0.3s backwards;
     }
 
-    /* Without CSS scroll-driven animations, scroll.ts scrubs --fill with GSAP ScrollTrigger and marks the wire .gs-trace */
-    .traced.gs-trace {
-      --trace-head: #0a5560;
-    }
-    @media (prefers-color-scheme: dark) {
-      .traced.gs-trace {
-        --trace-head: #d4f8fd;
-      }
-    }
-    .traced.gs-trace::after {
-      transform: none;
-      background: linear-gradient(
-        to bottom,
-        var(--signal-trace) 0,
-        var(--signal-trace) calc(var(--fill) - 20px),
-        var(--trace-head) var(--fill),
-        transparent var(--fill)
-      );
-    }
-
+    /* Browsers without CSS scroll-driven animations keep the finished, fully lit wire (no script fallback). */
     @supports (animation-timeline: view()) {
       /* The signal trace draws as you scroll through the section */
       /* motion: trace. The lit part ends in a bright head at the leading edge, like current arriving */
-      .traced {
-        --trace-head: #0a5560;
-      }
-      @media (prefers-color-scheme: dark) {
-        .traced {
-          --trace-head: #d4f8fd;
-        }
-      }
       .traced::after {
         transform: none;
         background: linear-gradient(
@@ -1906,7 +2020,7 @@
     }
     /* Chart marks: see "motion: figures" below (class-based, staggered) */
 
-    /* motion: trace nodes. One ring flashes when the trace reaches a node (class set once by BaseLayout) */
+    /* motion: trace nodes. One ring flashes when the trace reaches a node (class set once by motion.ts) */
     .node > .node-mark::after {
       content: "";
       position: absolute;
@@ -1933,7 +2047,7 @@
       animation-delay: 0.24s;
     }
 
-    /* motion: probe readouts. The accent bar sweeps in and the value counts up once (BaseLayout script) */
+    /* motion: probe readouts. The accent bar sweeps in and the value counts up once (motion.ts) */
     .stat.is-armed::before {
       transform: scaleX(0);
       transform-origin: left center;
@@ -1948,9 +2062,14 @@
     .stat-value .sv-live {
       position: absolute;
       inset: 0;
-    }
-    .stat-value .sv-final {
       opacity: 0;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    .stat-value.is-counting .sv-final {
+      opacity: 0;
+    }
+    .stat-value.is-counting .sv-live {
+      opacity: 1;
     }
 
     /* motion: scope panel. A single power-on sweep crosses the grid on load */
@@ -2034,9 +2153,6 @@
       .traced::after {
         animation: none;
         background: Highlight;
-      }
-      .stat-value .sv-final {
-        opacity: 1;
       }
     }
   }
@@ -2122,7 +2238,7 @@
     content: "";
     position: absolute;
     left: calc(-1rem - 6px);
-    top: 0.8rem;
+    top: calc(50% - 5px);
     width: 10px;
     height: 10px;
     border-radius: 50%;
@@ -2264,6 +2380,27 @@
     }
     .figure.rv-in .legend {
       animation: mv-fade 0.25s var(--ease-out) 0.4s backwards;
+    }
+
+    /* Read-out on the efficiency bars (the static chart replaced a live React one): pointing at a bar
+       holds it at full strength, dims the others and sets its value label bold. The values are always
+       printed at the bar ends, so this is a convenience for a pointer, never the only way to read them.
+       Only opacity animates. Bars and labels share an index class (i-0, i-1 ...) from charts.ts. */
+    @media (hover: hover) and (pointer: fine) {
+      .chart .readout .grow-x rect {
+        transition: opacity 0.15s ease;
+      }
+      .chart .readout:has(.grow-x rect:hover) .grow-x rect:not(:hover) {
+        opacity: 0.4;
+      }
+      .chart .readout:has(.grow-x .i-0:hover) .lbl .i-0,
+      .chart .readout:has(.grow-x .i-1:hover) .lbl .i-1,
+      .chart .readout:has(.grow-x .i-2:hover) .lbl .i-2,
+      .chart .readout:has(.grow-x .i-3:hover) .lbl .i-3,
+      .chart .readout:has(.grow-x .i-4:hover) .lbl .i-4,
+      .chart .readout:has(.grow-x .i-5:hover) .lbl .i-5 {
+        font-weight: 700;
+      }
     }
 
     /* motion: equations. A soft highlight sweeps across once. */
@@ -2801,6 +2938,7 @@
 @layer print {
   @media print {
     :root {
+      color-scheme: light;
       --paper: #fff;
       --ink: #000;
       --graphite: #222;
@@ -2862,6 +3000,14 @@
     }
     .traced {
       padding-left: 0;
+    }
+    /* A page printed straight after a reveal shows the finished picture, never an entrance caught at its
+       first frame (the reveals add rv-in on beforeprint, and their animations start from hidden). */
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
     }
     .page {
       padding-block: 0;

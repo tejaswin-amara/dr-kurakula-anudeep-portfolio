@@ -3,7 +3,7 @@
 ## Supported version
 
 Only the `main` branch, and the live site built from it at
-<https://dr-kurakula-anudeep.tejaswinamara.workers.dev>, receive security fixes. There are no other
+<https://dr-kurakula-anudeep.vercel.app>, receive security fixes. There are no other
 supported releases.
 
 ## Reporting a vulnerability
@@ -30,6 +30,6 @@ This is a one-person academic site, so these are best-effort targets.
 
 ## Scope and threat model
 
-The site is static (Astro on Cloudflare Workers Static Assets). The only dynamic part is the
-password-protected `/admin` Worker. The threats considered, and their mitigations, are in
+The site is static (Astro, hosted on Vercel). The only dynamic part is the password-protected
+`/admin` and `/api/admin/*`, served by Vercel Functions in the Production environment only. The threats considered, and their mitigations, are in
 [`docs/STRIDE.md`](docs/STRIDE.md) and `docs/ADMIN.md`.

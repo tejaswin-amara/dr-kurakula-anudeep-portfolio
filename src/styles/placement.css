@@ -4,14 +4,19 @@
 /* Placement and layout refinements. Wrap every rule in @layer pages. */
 @layer pages {
   /* Home hero: the map is drawn at 0.9 or more so its labels stay at 13 px or more; below 70rem the
-     map sits under the text and is capped so it never grows past about 1.1 times its drawing size. */
+     map sits under the text and is capped at 52rem, so it fills the column on tablets and leaves no dead strip. */
   @media (max-width: 70rem) {
     .hero-inner {
       grid-template-columns: minmax(0, 1fr);
       gap: var(--s4);
+      /* stacked: text and map both start on the shared edge */
+      padding-left: calc(var(--gutter) + var(--trace-pad));
+    }
+    .hero-text {
+      padding-left: 0;
     }
     .hero .workmap {
-      max-width: 44rem;
+      max-width: 52rem;
     }
   }
   /* Home hero on laptops and desktops: it fills the screen below the header, centres its two columns

@@ -1,6 +1,6 @@
 # ADR 0006: Motion, Scroll and Interactive-Chart Libraries
 
-- **Status:** Accepted on 2026-12-04. The owner approved GSAP's Standard "no charge" licence for this non-commercial academic portfolio (see Consequences).
+- **Status:** Superseded by ADR 0008 (GSAP, Anime.js, motion, React and bklit-ui removed; Lenis kept). Was: Accepted on 2026-12-04. The owner approved GSAP's Standard "no charge" licence for this non-commercial academic portfolio (see Consequences).
 - **Date:** 2026-12-03
 - **Supersedes:** part of ADR 0004, decision 1 ("No chart code reaches the browser")
 

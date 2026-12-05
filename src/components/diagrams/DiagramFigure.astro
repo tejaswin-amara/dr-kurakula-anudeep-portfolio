@@ -31,10 +31,3 @@ const { id, number, title, takeaway, source, steps } = Astro.props;
   </details>
   <p class="meta source">Source: {source}</p>
 </figure>
-
-<script>
-  import { reveal } from "../../lib/inview";
-
-  // One entrance per diagram: parts fade in along the flow, then a signal travels each arrow once.
-  reveal(".pfig", { stagger: ".nd, .arr", threshold: 0.2, line: 0.85 });
-</script>

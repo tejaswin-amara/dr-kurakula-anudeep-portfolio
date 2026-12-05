@@ -20,7 +20,6 @@ const { number, title, svg, svgNarrow, alt, source, legend, table } = Astro.prop
     <div class:list={["chart", svgNarrow && "chart-wide"]} set:html={svg} />
     {svgNarrow && <div class="chart chart-narrow" set:html={svgNarrow} />}
   </div>
-  {Astro.slots.has("live") && <div class="chart-live"><slot name="live" /></div>}
   {legend && (
     <ul class="legend" aria-label="Legend">
       {legend.map((item) => (
@@ -49,11 +48,7 @@ const { number, title, svg, svgNarrow, alt, source, legend, table } = Astro.prop
 </figure>
 
 <script>
-  import { reveal } from "../lib/inview";
   import { focusableWhenOverflowing } from "../lib/scrollable";
-
-  // Marks grow and pop in sequence the first time a figure enters view.
-  reveal(".figure", { threshold: 0.25, line: 0.88 });
 
   for (const el of document.querySelectorAll<HTMLElement>(".table-wrap[data-scroll-label]")) {
     focusableWhenOverflowing(el, el.dataset.scrollLabel);

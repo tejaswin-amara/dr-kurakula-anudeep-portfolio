@@ -145,6 +145,14 @@
   }
 }
 
+/* The stage glow of the figure flow (motion.ts animates it with the Web Animations API). Registered so
+   it interpolates; 0 is the resting look. */
+@property --lit {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
 @layer motion {
   @media (prefers-reduced-motion: no-preference) {
     /* stagger index, numbered at build time (classes, so no inline style is needed) */
@@ -247,17 +255,17 @@
     .circuit-item.rv-in .mini .md-late {
       animation: mv-fade 0.3s var(--ease-out) 0.55s backwards;
     }
-    /* the flow (src/lib/miniflow.ts) drives --lit on each block: 0 is the resting look, 1 the lit
-       stage. The gauge needle swings about its hub. Both only exist once the script has taken over. */
+    /* the flow (src/lib/motion.ts) animates --lit on each block: 0 is the resting look, 1 the lit
+       stage. The gauge needle swings about its hub. */
     .mini .md-needle {
       transform-box: fill-box;
       transform-origin: 0% 100%;
     }
-    .mini.ml-on .md-block .md-box:not(.md-key) {
+    .mini .md-block .md-box:not(.md-key) {
       stroke: color-mix(in srgb, var(--signal) calc(var(--lit, 0) * 100%), var(--rule-strong));
       stroke-width: calc(1.5px + var(--lit, 0) * 1.1px);
     }
-    .mini.ml-on .md-block .md-box.md-key {
+    .mini .md-block .md-box.md-key {
       stroke-width: calc(2px + var(--lit, 0) * 1.1px);
     }
     /* the best model's mark lands last, with one ring */

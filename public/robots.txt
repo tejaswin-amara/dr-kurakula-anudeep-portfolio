@@ -3,4 +3,4 @@ Allow: /
 Disallow: /admin
 Disallow: /_admin/
 
-Sitemap: https://dr-kurakula-anudeep.tejaswinamara.workers.dev/sitemap.xml
+Sitemap: https://dr-kurakula-anudeep.vercel.app/sitemap.xml

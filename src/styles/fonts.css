@@ -1,16 +1,37 @@
-/* Latin and Latin Extended subsets only (Latin Extended carries the rupee sign).
+/* Latin Extended subsets (Latin Extended carries the rupee sign) and a trimmed Fraunces Latin.
    Fraunces: wght + SOFT axes (display). Geist: wght axis.
-   Rules adapted from @fontsource-variable packages (OFL-1.1). */
+   Rules adapted from @fontsource-variable packages (OFL-1.1).
+
+   Fraunces Latin is a subset of the fontsource file (62 KB, now 44 KB): the characters below only, and the
+   kern, liga and rvrn features. Both axes are untouched (wght 100 to 900, SOFT 0 to 100: the hero
+   heading settles from SOFT 100 to 50), so it renders pixel for pixel like the full file. A character
+   outside the list (an accented capital, say) is drawn by the next font in the stack until the subset is
+   rebuilt:
+     pyftsubset node_modules/@fontsource-variable/fraunces/files/fraunces-latin-soft-normal.woff2 \
+       --unicodes="U+0020-007E,U+00A0,U+00B0-00B3,U+00B7,U+00D7,U+2010-2015,U+2018-2019,U+201C-201D,U+2022,U+2026,U+2032-2033,U+2191,U+2193,U+2212,U+20AC,U+2122" \
+       --layout-features=kern,liga,rvrn --flavor=woff2 --output-file=src/fonts/fraunces-latin-soft-subset.woff2 */
 @font-face {
   font-family: "Fraunces Variable";
   font-style: normal;
   font-display: swap;
   font-weight: 100 900;
-  src: url("@fontsource-variable/fraunces/files/fraunces-latin-soft-normal.woff2")
-    format("woff2-variations");
+  src: url("../fonts/fraunces-latin-soft-subset.woff2") format("woff2-variations");
   unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F,
-    U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    U+0020-007E, U+00A0, U+00B0-00B3, U+00B7, U+00D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2022, U+2026,
+    U+2032-2033, U+20AC, U+2122, U+2212;
+}
+/* The system serif that stands in until Fraunces arrives, scaled to Fraunces' average letter width and
+   vertical metrics (measured on the site's headings), so the swap moves nothing. Platforms without one of
+   these fonts skip it and use the rest of the stack, as before. */
+@font-face {
+  font-family: "Fraunces Fallback";
+  src: local("Times New Roman"), local("Liberation Serif"), local("Tinos");
+  font-display: swap;
+  font-weight: 100 900;
+  size-adjust: 118.7%;
+  ascent-override: 82.4%;
+  descent-override: 21.5%;
+  line-gap-override: 0%;
 }
 @font-face {
   font-family: "Fraunces Variable";

@@ -1,6 +1,7 @@
 ---
 // Research case study: instrument-panel header with probe readouts, then a sticky chapter rail
 // beside the chapters. The rail's current chapter is tracked by a small script (CSP-hashed).
+import PageHead from "../components/PageHead.astro";
 import SchematicSymbol from "../components/SchematicSymbol.astro";
 import StatTile from "../components/StatTile.astro";
 import { researchThreads } from "../lib/site";
@@ -9,8 +10,6 @@ import BaseLayout from "./BaseLayout.astro";
 interface Props {
   /** Short thread title (the h1). */
   title: string;
-  /** Full thesis or paper title, shown smaller under the h1. */
-  subtitle?: string;
   pageTitle: string;
   description: string;
   kicker: string;
@@ -21,32 +20,24 @@ interface Props {
   /** View-transition name shared with this thread's title on the home and research pages. */
   vt?: string;
 }
-const { title, subtitle, pageTitle, description, kicker, lead, stats, chapters, next, vt } =
-  Astro.props;
+const { title, pageTitle, description, kicker, lead, stats, chapters, next, vt } = Astro.props;
 const thread = researchThreads.find((t) => t.vt === vt);
 ---
 
 <BaseLayout title={pageTitle} description={description}>
-  <header class="scope-panel page-head case-head" slot="hero">
-    <div class="wrap head-split">
-      <div class="case-head-text">
-        <p class="kicker">{kicker}</p>
-        <h1 class={vt}>{title}</h1>
-        {subtitle && <p class="case-sub">{subtitle}</p>}
-        <p class="lead">{lead}</p>
+  <PageHead slot="hero" class="case-head" kicker={kicker} title={title} titleClass={vt}>
+    <p class="lead">{lead}</p>
+    {thread && (
+      <div class="head-fig" slot="fig" aria-hidden="true">
+        <SchematicSymbol kind={thread.symbol} size={176} />
       </div>
-      {thread && (
-        <div class="head-fig" aria-hidden="true">
-          <SchematicSymbol kind={thread.symbol} size={176} />
-        </div>
-      )}
-    </div>
-    <div class="wrap">
+    )}
+    <div class="wrap" slot="after">
       <ul class="stat-list" aria-label="Key results">
         {stats.map((s) => <StatTile value={s.value} label={s.label} detail={s.detail} />)}
       </ul>
     </div>
-  </header>
+  </PageHead>
 
   <div class="wrap study">
     <nav class="rail" aria-label="Sections on this page">
@@ -69,11 +60,6 @@ const thread = researchThreads.find((t) => t.vt === vt);
   </div>
 
   <script>
-    import { reveal } from '../lib/inview';
-
-    // Validation and data tables: rows reveal with a very short stagger the first time the table is seen.
-    reveal('.chapter > .table-wrap', { stagger: 'tbody tr', threshold: 0.15 });
-
     // Chapter rail: mark the last chapter whose heading is above the reading line (none above the first).
     const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('.rail a'));
     const chapters = links.map((a) => document.getElementById(a.getAttribute('href')?.slice(1) ?? ''));

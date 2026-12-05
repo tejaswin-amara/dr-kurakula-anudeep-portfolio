@@ -9,7 +9,7 @@ import { createAdminServer } from "../scripts/admin/server.mjs";
 
 const tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
-// The Worker's login page, served with the real stylesheet.
+// The admin login page, served with the real stylesheet.
 const loginServer = createServer((req, res) => {
   if (req.url === "/_admin/app.css") {
     res.writeHead(200, { "Content-Type": "text/css" });

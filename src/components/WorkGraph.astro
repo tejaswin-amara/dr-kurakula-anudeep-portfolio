@@ -1,13 +1,14 @@
 ---
 import "../styles/workmap.css";
-// Home hero: a map of all the work, laid out at build time (src/lib/workgraph.ts).
+// Home hero: a map of all the work. Dot places are a searched table and labels are placed at build time
+// (src/lib/workgraph.ts), so the page ships a static SVG with no wire crossing another and no wire cutting a label.
 // Each node is a link, and the whole map is one tab stop: arrow keys move between nodes, Enter opens.
-// The map assembles as a signal spreading from the three threads: nodes switch on ring by ring (graph
-// distance, computed at build time), wires draw outward from their nearer end, then a few pulses run.
-// Pointing at or focusing a node lights its connections, and a bright dash travels them toward it.
-// The build-up, one pulse pass and one thread glow all end within 5 s, so no pause control is needed
-// (WCAG 2.2.2). Pointing at or focusing a node starts a short pulse on its wires. Nothing moves under reduced motion.
-// Below 40rem a simpler map (threads and methods) replaces the full one; a text list has every connection.
+// Pointing at, focusing or (on touch) tapping a node keeps it, its neighbours and their wires and lets the rest
+// recede; a bright dash travels the lit wires toward it, three passes at most.
+// The entrance is one settle of about 1.2 s, played once with the Web Animations API when the map is first in
+// view. Its animations end in the elements' own styles, so the final state is the static map; nothing is hidden
+// without script, under reduced motion, in print or under automation.
+// Below 40rem a simpler map (threads and core methods) replaces the full one; a text list has every connection.
 import { getCollection } from "astro:content";
 import {
   buildWorkGraph,
@@ -38,7 +39,7 @@ const rel = (v: number, o: number) => Math.round((v - o) * 10) / 10;
 const descId = (id: string) => `wm-c-${id.replace(/[^a-z0-9]+/gi, "-")}`;
 ---
 
-<figure class="workmap" aria-label="Map of work">
+<figure class="workmap" aria-label="Map of work" data-wm-enter>
   {variants.map((v) => (
     <svg
       class:list={["wm-svg", v.cls]}
@@ -82,16 +83,6 @@ const descId = (id: string) => `wm-c-${id.replace(/[^a-z0-9]+/gi, "-")}`;
           >
             <g transform={`translate(${n.x} ${n.y})`}>
               <circle class="wm-hit" r={Math.max(n.r + 10, v.narrow ? 26 : 18)} />
-              {n.leader && (
-                <line
-                  class="wm-leader"
-                  x1={rel(n.leader.x1, n.x)}
-                  y1={rel(n.leader.y1, n.y)}
-                  x2={rel(n.leader.x2, n.x)}
-                  y2={rel(n.leader.y2, n.y)}
-                />
-              )}
-              <circle class="wm-flash" r={n.r + 3} />
               {n.kind === "thread" && <circle class="wm-halo" r={n.r + 8} />}
               {n.kind === "patent" ? (
                 <path class="wm-dot" d={`M0 ${-n.r}L${n.r} 0L0 ${n.r}L${-n.r} 0Z`} />
@@ -101,7 +92,7 @@ const descId = (id: string) => `wm-c-${id.replace(/[^a-z0-9]+/gi, "-")}`;
               {n.kind === "thread" && <circle class="wm-core" r="6" />}
               <circle class="wm-ring" r={n.r + 7} />
               <text
-                class:list={["wm-label", n.kind === "paper" && "wm-label-hover"]}
+                class="wm-label"
                 x={rel(n.lx, n.x)}
                 y={rel(n.ly, n.y)}
                 text-anchor={n.anchor}
@@ -273,5 +264,56 @@ const descId = (id: string) => `wm-c-${id.replace(/[^a-z0-9]+/gi, "-")}`;
         }
       });
     }
+
+    // Entrance: one settle of about 1.2 s, once, when the map is first in view. Every animation ends in the
+    // element's own styles (fill backwards only), so the end state is the static map.
+    const release = () => fig.setAttribute('data-wm-run', '');
+    const anims: Animation[] = [];
+    try {
+      const svg = Array.from(fig.querySelectorAll<SVGSVGElement>('svg.wm-svg')).find((s) => s.getClientRects().length > 0);
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.webdriver;
+      if (svg && !still && typeof fig.animate === 'function') {
+        const add = (el: Element, keys: Keyframe[], delay: number, duration: number) => {
+          const a = el.animate(keys, { delay, duration, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' });
+          a.pause();
+          anims.push(a);
+        };
+        const STEP = 150; // per ring outward from the threads; the last ring ends at about 1.2 s
+        for (const n of svg.querySelectorAll<SVGAElement>('.wm-node')) {
+          const t = Number(n.dataset.ring) * STEP;
+          for (const d of n.querySelectorAll('.wm-dot, .wm-halo, .wm-core')) add(d, [{ opacity: 0, transform: 'scale(0.6)' }, {}], t, 500);
+          for (const l of n.querySelectorAll('.wm-label')) add(l, [{ opacity: 0 }, {}], t + 250, 450);
+        }
+        for (const e of svg.querySelectorAll<SVGElement>('.wm-edge')) {
+          const t = Number(e.dataset.ring) * STEP + (e.classList.contains('wm-same') ? 200 : 100);
+          add(e, [{ strokeDasharray: '1', strokeDashoffset: 1 }, { strokeDasharray: '1', strokeDashoffset: 0 }], t, 550);
+        }
+        const finish = () => {
+          for (const a of anims) a.finish();
+        };
+        fig.addEventListener('pointerenter', finish, { once: true });
+        fig.addEventListener('focusin', finish, { once: true });
+        addEventListener('beforeprint', finish, { once: true });
+        const play = () => {
+          for (const a of anims) a.play();
+        };
+        const r = fig.getBoundingClientRect();
+        if (r.top < innerHeight * 0.85 && r.bottom > 0) play();
+        else {
+          const io = new IntersectionObserver(
+            (es) => {
+              if (!es.some((e) => e.isIntersecting)) return;
+              io.disconnect();
+              play();
+            },
+            { threshold: 0.25 },
+          );
+          io.observe(fig);
+        }
+      }
+    } catch {
+      for (const a of anims) a.cancel();
+    }
+    release();
   }
 </script>

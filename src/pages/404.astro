@@ -1,28 +1,23 @@
 ---
+import PageHead from "../components/PageHead.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
 ---
 
 <BaseLayout title="Page not found" description="This page does not exist." noindex>
-  <header class="scope-panel page-head" slot="hero">
-    <div class="wrap head-split">
-      <div>
-        <p class="kicker">Error 404</p>
-        <h1>Page not found</h1>
-        <p class="lead">There is no page at this address. It may have moved.</p>
-      </div>
-      <div class="head-fig">
-        <svg class="open-circuit" viewBox="0 0 176 96" role="img" aria-label="An open circuit: two wire ends that do not meet">
-          <path class="oc-wire" d="M0 60H52" />
-          <circle class="oc-terminal" cx="58" cy="60" r="6" />
-          <path class="oc-gap" d="M70 60H106" />
-          <path class="oc-wire oc-arm" d="M64 56L100 28" />
-          <path class="oc-spark" d="M112 47V41M118 48L122 44M106 48L103 44" />
-          <circle class="oc-terminal" cx="118" cy="60" r="6" />
-          <path class="oc-wire" d="M124 60H176" />
-        </svg>
-      </div>
+  <PageHead slot="hero" kicker="Error 404" title="Page not found">
+    <p class="lead">There is no page at this address. It may have moved.</p>
+    <div class="head-fig" slot="fig">
+      <svg class="open-circuit" viewBox="0 0 176 96" role="img" aria-label="An open circuit: two wire ends that do not meet">
+        <path class="oc-wire" d="M0 60H52" />
+        <circle class="oc-terminal" cx="58" cy="60" r="6" />
+        <path class="oc-gap" d="M70 60H106" />
+        <path class="oc-wire oc-arm" d="M64 56L100 28" />
+        <path class="oc-spark" d="M112 47V41M118 48L122 44M106 48L103 44" />
+        <circle class="oc-terminal" cx="118" cy="60" r="6" />
+        <path class="oc-wire" d="M124 60H176" />
+      </svg>
     </div>
-  </header>
+  </PageHead>
   <div class="wrap page">
     <div class="traced">
       <section class="node" aria-labelledby="where-heading">

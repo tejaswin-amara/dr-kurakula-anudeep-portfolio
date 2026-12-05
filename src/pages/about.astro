@@ -2,6 +2,7 @@
 import "../styles/highlights.css";
 import { getCollection } from "astro:content";
 import Monogram from "../components/Monogram.astro";
+import PageHead from "../components/PageHead.astro";
 import profile from "../data/profile.json";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { byStartDesc } from "../lib/site";
@@ -13,13 +14,9 @@ const experience = byStartDesc((await getCollection("experience")).map((e) => e.
   title="About"
   description="Biography, appointments, education and technical skills of Dr. Kurakula Anudeep."
 >
-  <header class="scope-panel page-head" slot="hero">
-    <div class="wrap">
-      <p class="kicker">About</p>
-      <h1>Researcher in energy storage, control and Digital Twins</h1>
-      <p class="lead">{profile.role}, {profile.institution}.</p>
-    </div>
-  </header>
+  <PageHead slot="hero" kicker="About" title="Researcher in energy storage, control and Digital Twins">
+    <p class="lead">{profile.role}, {profile.institution}.</p>
+  </PageHead>
 
   <div class="wrap page">
     <div class="traced">
@@ -115,11 +112,4 @@ const experience = byStartDesc((await getCollection("experience")).map((e) => e.
       </section>
     </div>
   </div>
-
-  <script>
-    import { reveal } from "../lib/inview";
-
-    // Research-interest chips light in sequence once.
-    reveal(".about-head .tag-list", { stagger: ".tag", threshold: 0.6 });
-  </script>
 </BaseLayout>

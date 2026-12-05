@@ -1,5 +1,6 @@
 ---
 import { getCollection } from "astro:content";
+import PageHead from "../components/PageHead.astro";
 import RefList from "../components/RefList.astro";
 import profile from "../data/profile.json";
 import BaseLayout from "../layouts/BaseLayout.astro";
@@ -21,15 +22,12 @@ const jsonLd = [publicationsLd(publications), patentsLd(patents), thesisLd(profi
   title="Publications and patents"
   description="Peer-reviewed journal articles, IEEE and Springer conference papers, best paper awards, and Indian patents by Dr. Kurakula Anudeep."
 >
-  <header class="scope-panel page-head" slot="hero">
-    <div class="wrap">
-      <h1>Publications and patents</h1>
-      <p class="lead">
-        Journal articles, conference papers and Indian patents on hybrid energy storage, Digital Twins,
-        intelligent control and embedded systems.
-      </p>
-    </div>
-  </header>
+  <PageHead slot="hero" kicker="Publications" title="Publications and patents">
+    <p class="lead">
+      Journal articles, conference papers and Indian patents on hybrid energy storage, Digital Twins,
+      intelligent control and embedded systems.
+    </p>
+  </PageHead>
 
   <div class="wrap page">
     <div class="traced">
@@ -79,12 +77,6 @@ const jsonLd = [publicationsLd(publications), patentsLd(patents), thesisLd(profi
 
   <script>
     import { buildFilterQuery, matchesFilter } from '../lib/bibtex';
-    import { reveal } from '../lib/inview';
-
-    // The patent stamps land and each year heading draws its rule the first time they are seen.
-    reveal('.cert', { threshold: 0.6 });
-    reveal('.ref-year', { threshold: 0.05 });
-
     // Filter state lives in the URL (?type=journal&q=twin) so it survives refresh and sharing.
     const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('.filter-btn'));
     const cards = Array.from(document.querySelectorAll<HTMLElement>('.pub-card'));

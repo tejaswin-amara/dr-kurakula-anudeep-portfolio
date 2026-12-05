@@ -1,4 +1,5 @@
 ---
+import PageHead from "../../components/PageHead.astro";
 import ResearchCircuit from "../../components/ResearchCircuit.astro";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 ---
@@ -7,16 +8,12 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
   title="Research"
   description="Research threads: hybrid energy storage protection, component Digital Twins, and embedded IoT systems."
 >
-  <header class="scope-panel page-head" slot="hero">
-    <div class="wrap">
-      <p class="kicker">Research</p>
-      <h1>Three threads on one circuit</h1>
-      <p class="lead">
-        Storage control and protection inside the pack, health monitoring of the casing outside it,
-        and the embedded sensing that ties them to real hardware.
-      </p>
-    </div>
-  </header>
+  <PageHead slot="hero" kicker="Research" title="Three threads on one circuit">
+    <p class="lead">
+      Storage control and protection inside the pack, health monitoring of the casing outside it,
+      and the embedded sensing that ties them to real hardware.
+    </p>
+  </PageHead>
   <div class="wrap page">
     <div class="traced">
       <ResearchCircuit headingLevel={2} />

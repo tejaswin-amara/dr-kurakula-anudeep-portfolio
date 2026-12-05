@@ -254,9 +254,7 @@ test.describe("mini diagrams: signal flow", () => {
     expect(bad).toEqual([]);
   });
 
-  test("reduced motion: nothing is driven, the button stays hidden, the figures stay final", async ({
-    browser,
-  }) => {
+  test("reduced motion: nothing is driven and the figures stay final", async ({ browser }) => {
     const ctx = await browser.newContext({ reducedMotion: "reduce" });
     const page = await ctx.newPage();
     await page.addInitScript(() =>
@@ -272,7 +270,13 @@ test.describe("mini diagrams: signal flow", () => {
         .map((el) => el.getAttribute("class")),
     );
     expect(bad).toEqual([]);
-    expect(await page.locator(".mini.ml-on").count()).toBe(0);
+    // no Web Animation was ever started on a figure, however long we wait
+    await page.waitForTimeout(2500);
+    expect(
+      await page.evaluate(
+        () => document.querySelectorAll(".mini")[0]?.getAnimations({ subtree: true }).length,
+      ),
+    ).toBe(0);
     await ctx.close();
   });
 });
@@ -336,7 +340,6 @@ const DONE = 5600;
 test.describe("mini diagrams: the flow plays once and never loops", () => {
   test("stages light and signals travel along the arrows", async ({ browser }) => {
     const { ctx, first } = await loopPage(browser);
-    await expect(first.locator(".mini")).toHaveClass(/ml-on/);
     const peak = await watch(first, 5000);
     expect(peak.pulse).toBeGreaterThan(0.5);
     expect(peak.lit).toBeGreaterThan(0.5);
@@ -359,11 +362,34 @@ test.describe("mini diagrams: the flow plays once and never loops", () => {
     await ctx.close();
   });
 
-  test("pointing at a figure plays the flow again", async ({ browser }) => {
+  test("pointing at or focusing a figure does not replay the flow", async ({ browser }) => {
     const { ctx, page, first } = await loopPage(browser);
     await page.waitForTimeout(DONE);
     await first.hover();
-    expect((await watch(first, 3000)).pulse).toBeGreaterThan(0.5);
+    await first.locator("a").first().focus();
+    const peak = await watch(first, 3000);
+    expect(peak.pulse).toBe(0);
+    expect(peak.lit).toBe(0);
+    await ctx.close();
+  });
+
+  test("the flow uses the Web Animations API: one animation per mark, none left running", async ({
+    browser,
+  }) => {
+    const { ctx, page, first } = await loopPage(browser);
+    // it starts after the 1 s entrance and runs for under 5 s in all
+    await page.waitForTimeout(1500);
+    const running = await first.evaluate(
+      (el) =>
+        el.getAnimations({ subtree: true }).filter((a) => !(a instanceof CSSAnimation)).length,
+    );
+    expect(running).toBeGreaterThan(5);
+    await page.waitForTimeout(DONE);
+    const left = await first.evaluate(
+      (el) =>
+        el.getAnimations({ subtree: true }).filter((a) => !(a instanceof CSSAnimation)).length,
+    );
+    expect(left).toBe(0);
     await ctx.close();
   });
 
